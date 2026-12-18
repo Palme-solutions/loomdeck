@@ -6,12 +6,16 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
+# Frontend
+node_modules/
+dist/
+.env
 
-node_modules
-dist
-dist-ssr
-*.local
-
+# Backend (Django / Python)
+venv/
+__pycache__/
+*.pyc
+db.sqlite3
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
