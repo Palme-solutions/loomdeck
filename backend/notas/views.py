@@ -1,24 +1,37 @@
-from rest_framework import viewsets
+from django.http import JsonResponse
+from rest_framework import viewsets, permissions
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
+
 from .models import Tema, Entrada
 from .serializers import TemaSerializer, EntradaSerializer
-from django.http import JsonResponse
+
+
+def health_check(request):
+    return JsonResponse({'status': 'ok'})
+
 
 class TemaViewSet(viewsets.ModelViewSet):
-    queryset = Tema.objects.all().order_by('orden', 'id')
     serializer_class = TemaSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return Tema.objects.filter(usuario=self.request.user)
+
+    def perform_create(self, serializer):
+        serializer.save(usuario=self.request.user)
 
 
 class EntradaViewSet(viewsets.ModelViewSet):
     serializer_class = EntradaSerializer
-    parser_classes = [MultiPartParser, FormParser, JSONParser]
+    permission_classes = [permissions.IsAuthenticated]
+    parser_classes = (MultiPartParser, FormParser, JSONParser)
 
     def get_queryset(self):
-        qs = Entrada.objects.select_related('tema', 'padre').order_by('fecha_creacion', 'id')
-        tema_id = self.request.query_params.get('tema')
-        if tema_id:
-            qs = qs.filter(tema_id=tema_id)
-        return qs
+        return Entrada.objects.filter(tema__usuario=self.request.user)
 
-def health_check(request):
-    return JsonResponse({'status': 'ok'})
+    def perform_create(self, serializer):
+        tema = serializer.validated_data.get('tema')
+        if tema.usuario != self.request.user:
+            raise PermissionDenied('No tienes permiso para escribir en este tema.')
+        serializer.save()
