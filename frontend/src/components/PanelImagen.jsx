@@ -12,7 +12,6 @@ import {
 } from '../constants/imagenLayouts';
 import { contarBloques } from '../utils/htmlBloques';
 
-// Miniaturas de cada diseño: img = [x, y, ancho, alto] y lineas = [x, y, ancho] (en %).
 const MINI = {
   arriba: { img: [20, 8, 60, 34], lineas: [[10, 52, 80], [10, 66, 55]] },
   abajo: { img: [20, 54, 60, 34], lineas: [[10, 10, 80], [10, 24, 55]] },
@@ -55,7 +54,7 @@ function Chips({ opciones, valor, onElegir, apagado = () => false }) {
             disabled={off}
             aria-pressed={valor === o.id}
             onClick={() => onElegir(o.id)}
-            className={`px-2.5 py-1 rounded-lg text-xs font-medium transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+            className={`px-2.5 py-1.5 sm:py-1 rounded-lg text-xs font-medium transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
               valor === o.id
                 ? 'bg-violet-600 text-white shadow-sm'
                 : 'bg-white text-slate-600 border border-slate-200 hover:border-violet-300'
@@ -72,7 +71,7 @@ function Chips({ opciones, valor, onElegir, apagado = () => false }) {
 function Seccion({ titulo, children, abierta = false }) {
   return (
     <details open={abierta} className="rounded-xl bg-white/70 border border-violet-100 px-3 py-2">
-      <summary className="cursor-pointer select-none text-xs font-semibold text-slate-700">
+      <summary className="cursor-pointer select-none text-xs font-semibold text-slate-700 py-0.5">
         {titulo}
       </summary>
       <div className="space-y-3 pt-3">{children}</div>
@@ -137,7 +136,7 @@ export default function PanelImagen({
               key={p.id}
               type="button"
               onClick={() => aplicarPlantilla(p)}
-              className="shrink-0 rounded-lg border border-violet-200 bg-white px-2.5 py-1 text-xs font-medium text-violet-700 transition hover:bg-violet-100 cursor-pointer"
+              className="shrink-0 rounded-lg border border-violet-200 bg-white px-2.5 py-1.5 sm:py-1 text-xs font-medium text-violet-700 transition hover:bg-violet-100 cursor-pointer"
             >
               {p.nombre}
             </button>
@@ -148,7 +147,7 @@ export default function PanelImagen({
       {/* Posición */}
       <div>
         <Etiqueta>Dónde va la imagen</Etiqueta>
-        <div className="grid grid-cols-4 gap-1.5">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
           {POSICIONES.map((p) => {
             const off = posNoDisponible(p);
             const activa = cfg.posicion === p.id;
@@ -271,7 +270,7 @@ export default function PanelImagen({
               value={cfg.pie}
               onChange={(e) => onChange({ pie: e.target.value })}
               placeholder="Ej.: Atardecer en el cerro, 2026"
-              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-normal focus:border-violet-400 focus:outline-none"
+              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-base sm:text-xs font-normal focus:border-violet-400 focus:outline-none"
             />
           </label>
           <label className="block text-xs font-medium text-slate-600">
@@ -282,7 +281,7 @@ export default function PanelImagen({
               value={cfg.alt}
               onChange={(e) => onChange({ alt: e.target.value })}
               placeholder="Describe lo que se ve"
-              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-normal focus:border-violet-400 focus:outline-none"
+              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-base sm:text-xs font-normal focus:border-violet-400 focus:outline-none"
             />
           </label>
         </div>
@@ -296,7 +295,7 @@ export default function PanelImagen({
               type="button"
               disabled={esFondo || cfg.pines.length >= MAX_PINES}
               onClick={() => setColocando((v) => !v)}
-              className={`mb-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+              className={`mb-1.5 rounded-lg px-2.5 py-1.5 sm:py-1 text-xs font-semibold transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                 colocando
                   ? 'bg-violet-600 text-white'
                   : 'border border-violet-200 bg-white text-violet-700 hover:bg-violet-100'
@@ -312,7 +311,7 @@ export default function PanelImagen({
           ) : (
             <p className="text-[11px] text-slate-400">
               {colocando
-                ? 'Haz clic en la vista previa para marcar un punto. Luego escribe qué quieres explicar.'
+                ? 'Toca la vista previa para marcar un punto. Luego escribe qué quieres explicar.'
                 : 'Útil para señalar partes de una captura, un diagrama o una foto. Se muestran al pasar el cursor.'}
             </p>
           )}
@@ -327,7 +326,7 @@ export default function PanelImagen({
                 value={p.t}
                 onChange={(e) => editarPin(i, e.target.value)}
                 placeholder="¿Qué quieres señalar aquí?"
-                className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs focus:border-violet-400 focus:outline-none"
+                className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-base sm:text-xs focus:border-violet-400 focus:outline-none"
               />
               <button
                 type="button"
@@ -348,14 +347,14 @@ export default function PanelImagen({
           type="button"
           onClick={() => onChange({ ajuste: cfg.ajuste === 'cover' ? 'contain' : 'cover' })}
           title="Cambia entre llenar el marco (recorta bordes) o mostrar la imagen completa"
-          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 cursor-pointer"
+          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 sm:py-1 text-xs font-medium text-slate-600 cursor-pointer"
         >
           Encuadre: {cfg.ajuste === 'cover' ? 'llenar' : 'completa'}
         </button>
         <button
           type="button"
           onClick={onRecortar}
-          className="flex items-center gap-1 rounded-lg bg-violet-100 px-2.5 py-1 text-xs font-semibold text-violet-700 cursor-pointer"
+          className="flex items-center gap-1 rounded-lg bg-violet-100 px-2.5 py-1.5 sm:py-1 text-xs font-semibold text-violet-700 cursor-pointer"
         >
           <Crop className="h-3.5 w-3.5" />
           Recortar
@@ -363,14 +362,14 @@ export default function PanelImagen({
         <button
           type="button"
           onClick={onQuitar}
-          className="ml-auto flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-rose-500 hover:bg-rose-50 cursor-pointer"
+          className="ml-auto flex items-center gap-1 rounded-lg px-2 py-1.5 sm:py-1 text-xs font-medium text-rose-500 hover:bg-rose-50 cursor-pointer"
         >
           <X className="h-3.5 w-3.5" />
           Quitar foto
         </button>
       </div>
 
-      {/* Vista previa en vivo con el texto real */}
+      {/* Vista previa en vivo */}
       <div className="rounded-2xl border border-slate-100 bg-white p-3">
         <p className="mb-2 text-[11px] font-medium text-slate-400">Vista previa</p>
         <ComposicionImagen

@@ -37,7 +37,6 @@ import PanelImagen from '../components/PanelImagen';
 import ComposicionImagen from '../components/ComposicionImagen';
 import { DefsFormasImagen } from '../components/ImagenEntrada';
 
-// Los enlaces del contenido siempre se abren en pestaña nueva y sin acceso a window.opener.
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
   if (node.tagName === 'A') {
     node.setAttribute('target', '_blank');
@@ -48,8 +47,6 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
 const MAX_MB_IMAGEN = 10;
 const fechaLocal = (f) => new Date(f).toLocaleString('es-CL');
 
-/* ------------------------------------------------------------------ */
-/* Piezas pequeñas (a nivel de módulo para no recrearlas en cada render) */
 /* ------------------------------------------------------------------ */
 
 function TextoEntrada({ estilo, html, color, sobreImagen = false }) {
@@ -111,14 +108,13 @@ function BloqueCodigo({ codigo, copiado = false, onCopiar }) {
           </button>
         )}
       </div>
-      <pre className="p-4 overflow-x-auto text-xs sm:text-sm font-mono text-slate-100 leading-relaxed whitespace-pre">
+      <pre className="p-3 sm:p-4 overflow-x-auto text-xs sm:text-sm font-mono text-slate-100 leading-relaxed whitespace-pre">
         <code>{codigo || '// Tu código aparecerá aquí'}</code>
       </pre>
     </div>
   );
 }
 
-// Reemplaza window.confirm: primer clic pide confirmar, segundo borra.
 function BotonBorrar({ onConfirmar, conTexto = false }) {
   const [pidiendo, setPidiendo] = useState(false);
 
@@ -192,7 +188,6 @@ export default function TemaPage() {
   const snapshotRef = useRef(null);
   const autoguardadoRef = useRef(false);
 
-  // Recorte: 'nueva' | 'edicion' | null (un solo modal para las dos imágenes)
   const [recorteDe, setRecorteDe] = useState(null);
 
   // Varios
@@ -207,7 +202,6 @@ export default function TemaPage() {
     }
   });
 
-  /* ---------------- avisos (reemplazan alert) ---------------- */
   const avisoTimer = useRef(null);
   const avisar = useCallback((tipo, texto) => {
     clearTimeout(avisoTimer.current);
@@ -239,14 +233,11 @@ export default function TemaPage() {
           if (activo) setEntradas(resEntradas.data);
         }
       } catch (err) {
-  console.error('Error al publicar:', err.response?.data || err);
-  const detalle = err.response?.data
-    ? JSON.stringify(err.response.data)
-    : 'No se pudo guardar la nota.';
-  avisar('error', detalle);
-} finally {
-  if (activo) setCargando(false);
-}
+        console.error(err);
+        if (activo) avisar('error', 'No se pudo cargar el tema.');
+      } finally {
+        if (activo) setCargando(false);
+      }
     })();
 
     return () => {
@@ -255,7 +246,6 @@ export default function TemaPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug, avisar]);
 
-  // Solo recarga las entradas (antes se volvían a pedir TODOS los temas tras cada acción).
   const recargar = useCallback(async () => {
     if (!tema) return;
     try {
@@ -291,7 +281,7 @@ export default function TemaPage() {
           localStorage.removeItem(claveBorrador);
         }
       } catch {
-        /* sin almacenamiento disponible: no pasa nada */
+        /* ignorar */
       }
     }, 600);
     return () => clearTimeout(t);
@@ -305,7 +295,6 @@ export default function TemaPage() {
     return () => window.removeEventListener('keydown', onKey);
   }, [comentariosAbiertos]);
 
-  /* ---------------- datos derivados (antes de los return tempranos) ---------------- */
   const { principales, respuestasPor, comentariosExternos } = useMemo(() => {
     const propias = entradas.filter((e) => !e.es_comentario);
     const porPadre = new Map();
@@ -349,7 +338,6 @@ export default function TemaPage() {
     setRecorteDe(destino);
   };
 
-  // Al cambiar de estilo ya no se pierde lo escrito: se convierte entre texto y HTML.
   const cambiarEstilo = (nuevo) => {
     if (nuevo === estilo) return;
     if (nuevo === 'codigo') setContenido(htmlATexto(contenido));
@@ -393,8 +381,11 @@ export default function TemaPage() {
       await recargar();
       avisar('ok', 'Nota publicada.');
     } catch (err) {
-      console.error(err);
-      avisar('error', 'No se pudo guardar la nota.');
+      console.error('Error al publicar:', err.response?.data || err);
+      const detalle = err.response?.data
+        ? JSON.stringify(err.response.data)
+        : 'No se pudo guardar la nota.';
+      avisar('error', detalle);
     } finally {
       setEnviando(false);
     }
@@ -469,7 +460,6 @@ export default function TemaPage() {
     await actualizarEntrada(entradaId, { contenido: html, contenido_json: json });
   };
 
-  // "Cancelar" ahora cancela de verdad: si el autoguardado ya escribió en el servidor, lo revierte.
   const descartarEdicion = async (entrada) => {
     if (autoguardadoRef.current && snapshotRef.current) {
       try {
@@ -518,7 +508,7 @@ export default function TemaPage() {
 
   if (!tema) {
     return (
-      <div className="relative z-10 text-center mt-20 space-y-4">
+      <div className="relative z-10 text-center mt-20 space-y-4 px-4">
         <p className="text-slate-600">No se encontró este tema.</p>
         <button
           onClick={() => navigate('/anillo')}
@@ -535,7 +525,6 @@ export default function TemaPage() {
   const entradaPadre = respondiendoA ? entradas.find((e) => e.id === respondiendoA) : null;
 
   /* ---------------- render helpers ---------------- */
-  // Texto de una vista previa (compositor o edición): no depende de una entrada guardada.
   const textoPreview = (est, html, opciones = {}) =>
     est === 'codigo' ? (
       <BloqueCodigo codigo={html} />
@@ -552,7 +541,7 @@ export default function TemaPage() {
             rows={5}
             value={textoEdicion}
             onChange={(e) => setTextoEdicion(e.target.value)}
-            className="w-full p-3 rounded-xl bg-slate-50 border border-violet-300 focus:outline-none text-sm font-mono"
+            className="w-full p-3 rounded-xl bg-slate-50 border border-violet-300 focus:outline-none text-base sm:text-sm font-mono"
           />
         ) : (
           <EditorRico
@@ -595,14 +584,14 @@ export default function TemaPage() {
           <button
             type="button"
             onClick={() => descartarEdicion(entrada)}
-            className="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-600 cursor-pointer"
+            className="px-3 py-2 sm:py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-600 cursor-pointer"
           >
             Cancelar
           </button>
           <button
             type="button"
             onClick={() => guardarEdicion(entrada)}
-            className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-violet-600 text-white cursor-pointer"
+            className="px-4 py-2 sm:py-1.5 rounded-xl text-xs font-semibold bg-violet-600 text-white cursor-pointer"
           >
             Guardar
           </button>
@@ -644,7 +633,6 @@ export default function TemaPage() {
     );
   };
 
-  // Una sola barra de acciones para entradas y respuestas (antes estaba duplicada).
   const renderAcciones = (entrada, { respuesta = false } = {}) => (
     <div
       className={`flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 text-slate-400 ${
@@ -695,20 +683,20 @@ export default function TemaPage() {
 
   /* ---------------- UI ---------------- */
   return (
-    <main className="relative z-10 max-w-3xl w-full mx-auto px-6 py-8 flex-1 space-y-6">
+    <main className="relative z-10 max-w-3xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-8 flex-1 space-y-5 sm:space-y-6">
       <DefsFormasImagen />
 
       {/* Encabezado del tema */}
-      <div className="p-5 rounded-3xl bg-white/80 backdrop-blur-xl border border-white shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-start gap-4">
+      <div className="p-4 sm:p-5 rounded-3xl bg-white/80 backdrop-blur-xl border border-white shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start gap-3 sm:gap-4">
           <div
-            className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-sm"
+            className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-sm"
             style={{ backgroundColor: `${tema.color_acento}22` }}
           >
-            <Icono className="w-6 h-6" style={{ color: tema.color_acento }} />
+            <Icono className="w-5 h-5 sm:w-6 sm:h-6" style={{ color: tema.color_acento }} />
           </div>
-          <div>
-            <h2 className="text-xl font-bold text-slate-900">{tema.titulo}</h2>
+          <div className="min-w-0">
+            <h2 className="text-lg sm:text-xl font-bold text-slate-900 break-words">{tema.titulo}</h2>
             <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
               {tema.descripcion || 'Espacio de apuntes e hilos.'}
             </p>
@@ -761,7 +749,7 @@ export default function TemaPage() {
       <form
         ref={compositorRef}
         onSubmit={publicar}
-        className="p-4 rounded-3xl bg-white/85 backdrop-blur-md border border-violet-200/70 shadow-md space-y-3"
+        className="p-3.5 sm:p-4 rounded-3xl bg-white/85 backdrop-blur-md border border-violet-200/70 shadow-md space-y-3"
       >
         {respondiendoA && (
           <div className="flex items-center justify-between gap-3 text-xs text-violet-700 bg-violet-50 px-3 py-1.5 rounded-xl">
@@ -787,7 +775,7 @@ export default function TemaPage() {
             placeholder="Pega o escribe tu código aquí..."
             value={contenido}
             onChange={(e) => setContenido(e.target.value)}
-            className="w-full p-3.5 rounded-2xl bg-slate-50 border border-slate-200 focus:outline-none focus:border-violet-400 resize-none font-mono text-xs text-slate-800"
+            className="w-full p-3.5 rounded-2xl bg-slate-50 border border-slate-200 focus:outline-none focus:border-violet-400 resize-none font-mono text-base sm:text-xs text-slate-800"
           />
         ) : (
           <EditorRico
@@ -818,7 +806,7 @@ export default function TemaPage() {
           />
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-1.5">
             {[
               { id: 'normal', label: 'Normal', Icon: FileText },
@@ -830,7 +818,7 @@ export default function TemaPage() {
                 type="button"
                 onClick={() => cambiarEstilo(tipo)}
                 aria-pressed={estilo === tipo}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer ${
+                className={`flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl text-xs font-medium transition cursor-pointer ${
                   estilo === tipo
                     ? 'bg-violet-600 text-white shadow-sm'
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -841,7 +829,7 @@ export default function TemaPage() {
               </button>
             ))}
 
-            <label className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition cursor-pointer">
+            <label className="flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition cursor-pointer">
               <ImageIcon className="w-3.5 h-3.5" />
               {nueva.preview ? 'Cambiar foto' : 'Foto'}
               <input
@@ -857,7 +845,7 @@ export default function TemaPage() {
             type="submit"
             disabled={enviando}
             aria-busy={enviando}
-            className="flex items-center gap-2 px-5 py-2 rounded-2xl text-sm font-semibold text-white shadow-sm transition cursor-pointer disabled:opacity-60 hover:brightness-105"
+            className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 sm:py-2 rounded-2xl text-sm font-semibold text-white shadow-sm transition cursor-pointer disabled:opacity-60 hover:brightness-105"
             style={{ backgroundColor: tema.color_acento }}
           >
             <Send className="w-4 h-4" />
@@ -867,9 +855,9 @@ export default function TemaPage() {
       </form>
 
       {/* Feed de hilos propios */}
-      <div className="space-y-5 pb-10">
+      <div className="space-y-4 sm:space-y-5 pb-10">
         {principales.length === 0 && (
-          <div className="text-center py-10 rounded-3xl bg-white/60 border border-dashed border-violet-200 text-sm text-slate-500">
+          <div className="text-center py-10 rounded-3xl bg-white/60 border border-dashed border-violet-200 text-sm text-slate-500 px-4">
             Aún no hay entradas en este tema. ¡Escribe la primera arriba!
           </div>
         )}
@@ -878,17 +866,17 @@ export default function TemaPage() {
           const respuestas = respuestasPor.get(entrada.id) || [];
           return (
             <div key={entrada.id} className="space-y-2.5">
-              <div className="p-5 rounded-3xl bg-white/90 backdrop-blur-md border border-white shadow-sm">
+              <div className="p-4 sm:p-5 rounded-3xl bg-white/90 backdrop-blur-md border border-white shadow-sm">
                 {renderContenido(entrada)}
                 {editandoId !== entrada.id && renderAcciones(entrada)}
               </div>
 
               {respuestas.length > 0 && (
-                <div className="ml-6 pl-5 border-l-2 border-violet-200/90 space-y-2.5">
+                <div className="ml-3 sm:ml-6 pl-3 sm:pl-5 border-l-2 border-violet-200/90 space-y-2.5">
                   {respuestas.map((resp) => (
                     <div
                       key={resp.id}
-                      className="p-4 rounded-2xl bg-white/80 border border-violet-100/80 shadow-sm"
+                      className="p-3.5 sm:p-4 rounded-2xl bg-white/80 border border-violet-100/80 shadow-sm"
                     >
                       {renderContenido(resp)}
                       {editandoId !== resp.id && renderAcciones(resp, { respuesta: true })}
@@ -901,7 +889,7 @@ export default function TemaPage() {
         })}
       </div>
 
-      {/* Modal de recorte (uno solo para la imagen nueva y la de edición) */}
+      {/* Modal de recorte */}
       {activoRecorte?.original && (
         <ModalRecorteImagen
           imagenSrc={activoRecorte.original}
@@ -918,7 +906,7 @@ export default function TemaPage() {
         createPortal(
           <div
             role="status"
-            className={`fixed bottom-5 left-1/2 -translate-x-1/2 z-[10001] px-4 py-2.5 rounded-2xl text-xs font-semibold text-white shadow-lg ${
+            className={`fixed bottom-5 left-1/2 -translate-x-1/2 z-[10001] max-w-[calc(100vw-2rem)] break-words text-center px-4 py-2.5 rounded-2xl text-xs font-semibold text-white shadow-lg ${
               aviso.tipo === 'error' ? 'bg-rose-600' : 'bg-slate-900'
             }`}
           >
@@ -939,7 +927,7 @@ export default function TemaPage() {
             <aside
               role="dialog"
               aria-label="Comentarios externos"
-              className="fixed top-0 right-0 h-full w-full max-w-sm bg-white/95 backdrop-blur-xl border-l border-violet-100 shadow-2xl z-[9999] p-6 flex flex-col gap-4 overflow-y-auto"
+              className="fixed top-0 right-0 h-dvh w-full max-w-sm bg-white/95 backdrop-blur-xl border-l border-violet-100 shadow-2xl z-[9999] p-5 sm:p-6 flex flex-col gap-4 overflow-y-auto"
             >
               <div className="flex items-center justify-between">
                 <div>
@@ -964,14 +952,14 @@ export default function TemaPage() {
                   placeholder="Tu nombre (opcional)"
                   value={nombreVisitante}
                   onChange={(e) => setNombreVisitante(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-violet-200/70 focus:outline-none focus:border-violet-400 text-xs"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-violet-200/70 focus:outline-none focus:border-violet-400 text-base sm:text-xs"
                 />
                 <textarea
                   rows={3}
                   placeholder="Deja un comentario sobre este tema..."
                   value={comentario}
                   onChange={(e) => setComentario(e.target.value)}
-                  className="w-full p-3 rounded-2xl bg-white border border-violet-200/70 focus:outline-none focus:border-violet-400 text-xs resize-none"
+                  className="w-full p-3 rounded-2xl bg-white border border-violet-200/70 focus:outline-none focus:border-violet-400 text-base sm:text-xs resize-none"
                 />
                 <button
                   type="submit"
