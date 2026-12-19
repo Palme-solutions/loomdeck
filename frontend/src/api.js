@@ -1,0 +1,29 @@
+import axios from 'axios';
+
+const api = axios.create({
+  baseURL: 'http://127.0.0.1:8000/api/',
+});
+
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('loomdeck_access');
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+// Auth
+export const loginUsuario = (datos) => api.post('auth/login/', datos);
+export const registrarUsuario = (datos) => api.post('auth/register/', datos);
+export const getMe = () => api.get('auth/me/');
+
+// Temas y Entradas
+export const getTemas = () => api.get('temas/');
+export const crearTema = (datos) => api.post('temas/', datos);
+export const actualizarTema = (id, datos) => api.patch(`temas/${id}/`, datos);
+export const eliminarTema = (id) => api.delete(`temas/${id}/`);
+
+export const getEntradasPorTema = (temaId) => api.get(`entradas/?tema=${temaId}`);
+export const crearEntrada = (datos) => api.post('entradas/', datos);
+export const actualizarEntrada = (id, datos) => api.patch(`entradas/${id}/`, datos);
+export const eliminarEntrada = (id) => api.delete(`entradas/${id}/`);

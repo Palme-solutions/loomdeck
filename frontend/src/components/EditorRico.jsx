@@ -1,0 +1,276 @@
+import { useEffect, useRef, useState } from 'react';
+import { useEditor, EditorContent } from '@tiptap/react';
+import StarterKit from '@tiptap/starter-kit';
+import { TextStyle } from '@tiptap/extension-text-style';
+import Color from '@tiptap/extension-color';
+import Highlight from '@tiptap/extension-highlight';
+import FontFamily from '@tiptap/extension-font-family';
+import {
+  Bold,
+  Italic,
+  Underline as UnderlineIcon,
+  Strikethrough,
+  Highlighter,
+  Eraser,
+  SlidersHorizontal,
+  Check,
+  Loader2,
+} from 'lucide-react';
+
+const COLORES_RAPIDOS = [
+  '#1e293b',
+  '#dc2626',
+  '#6d28d9',
+  '#be185d',
+  '#0369a1',
+  '#047857',
+  '#b45309',
+];
+
+const RESALTADOS = [
+  { label: 'Amarillo', color: '#fef08a' },
+  { label: 'Lavanda', color: '#e9d5ff' },
+  { label: 'Menta', color: '#bbf7d0' },
+  { label: 'Rosa', color: '#fbcfe8' },
+  { label: 'Cielo', color: '#bae6fd' },
+];
+
+export default function EditorRico({
+  value = '',
+  onChange,
+  onAutoSave,
+  debounceMs = 900,
+  placeholder = 'Escribe una idea, apunte o reflexión...',
+  estilo = 'normal',
+}) {
+  const [modoAvanzado, setModoAvanzado] = useState(false);
+  const [estadoGuardado, setEstadoGuardado] = useState('idle'); // 'idle' | 'saving' | 'saved'
+  const timerRef = useRef(null);
+  const primerRenderRef = useRef(true);
+
+  const editor = useEditor({
+    extensions: [
+      StarterKit,
+      TextStyle,
+      Color,
+      Highlight.configure({ multicolor: true }),
+      FontFamily,
+    ],
+    content: value,
+    editorProps: {
+      attributes: {
+        class:
+          'min-h-[96px] max-h-[340px] overflow-y-auto w-full p-3.5 rounded-2xl bg-white/95 border border-slate-200 focus:outline-none focus:border-violet-400 text-sm sm:text-[15px] leading-relaxed text-slate-800 prose prose-sm max-w-none',
+        'data-placeholder': placeholder,
+      },
+    },
+    onUpdate: ({ editor: ed }) => {
+      const html = ed.getHTML();
+      const json = ed.getJSON();
+      onChange?.(html, json);
+
+      if (onAutoSave && !primerRenderRef.current) {
+        setEstadoGuardado('saving');
+        clearTimeout(timerRef.current);
+        timerRef.current = setTimeout(async () => {
+          try {
+            await onAutoSave(html, json);
+            setEstadoGuardado('saved');
+          } catch {
+            setEstadoGuardado('idle');
+          }
+        }, debounceMs);
+      }
+      primerRenderRef.current = false;
+    },
+  });
+
+  useEffect(() => {
+    return () => clearTimeout(timerRef.current);
+  }, []);
+
+  useEffect(() => {
+    if (!editor) return;
+    if (!value && editor.getHTML() !== '<p></p>') {
+      editor.commands.clearContent();
+      setEstadoGuardado('idle');
+    }
+  }, [value, editor]);
+
+  if (!editor) return null;
+
+  const btnBase = (activo) =>
+    `p-1.5 rounded-lg transition cursor-pointer ${
+      activo
+        ? 'bg-violet-600 text-white shadow-sm'
+        : 'text-slate-600 hover:bg-violet-50 hover:text-violet-700'
+    }`;
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+        <div className="flex flex-wrap items-center gap-1">
+          <button
+            type="button"
+            title="Negrita"
+            onClick={() => editor.chain().focus().toggleBold().run()}
+            className={btnBase(editor.isActive('bold'))}
+          >
+            <Bold className="w-3.5 h-3.5" />
+          </button>
+
+          <button
+            type="button"
+            title="Cursiva"
+            onClick={() => editor.chain().focus().toggleItalic().run()}
+            className={btnBase(editor.isActive('italic'))}
+          >
+            <Italic className="w-3.5 h-3.5" />
+          </button>
+
+          <button
+            type="button"
+            title="Subrayado"
+            onClick={() => editor.chain().focus().toggleUnderline().run()}
+            className={btnBase(editor.isActive('underline'))}
+          >
+            <UnderlineIcon className="w-3.5 h-3.5" />
+          </button>
+
+          {modoAvanzado && (
+            <>
+              <button
+                type="button"
+                title="Tachado"
+                onClick={() => editor.chain().focus().toggleStrike().run()}
+                className={btnBase(editor.isActive('strike'))}
+              >
+                <Strikethrough className="w-3.5 h-3.5" />
+              </button>
+
+              <span className="w-px h-4 bg-slate-200 mx-1" />
+
+              <select
+                value={editor.getAttributes('textStyle').fontFamily || ''}
+                onChange={(e) => {
+                  const fam = e.target.value;
+                  if (!fam) {
+                    editor.chain().focus().unsetFontFamily().run();
+                  } else {
+                    editor.chain().focus().setFontFamily(fam).run();
+                  }
+                }}
+                className="text-xs px-2 py-1 rounded-lg bg-slate-50 border border-slate-200 text-slate-700"
+              >
+                <option value="">Sans</option>
+                <option value="Georgia, serif">Serif</option>
+                <option value="'Fira Code', ui-monospace, monospace">Mono</option>
+              </select>
+
+              <span className="w-px h-4 bg-slate-200 mx-1" />
+
+              <div className="flex items-center gap-1">
+                {COLORES_RAPIDOS.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    title={`Color ${c}`}
+                    onClick={() => editor.chain().focus().setColor(c).run()}
+                    className={`w-4.5 h-4.5 rounded-full cursor-pointer transition border border-white shadow-sm ${
+                      editor.getAttributes('textStyle').color === c
+                        ? 'ring-2 ring-offset-1 ring-violet-400 scale-110'
+                        : 'hover:scale-110'
+                    }`}
+                    style={{ backgroundColor: c }}
+                  />
+                ))}
+
+                <label
+                  title="Color personalizado"
+                  className="w-5 h-5 rounded-full border border-slate-300 overflow-hidden cursor-pointer flex items-center justify-center bg-gradient-to-tr from-rose-400 via-amber-300 to-sky-400"
+                >
+                  <input
+                    type="color"
+                    onChange={(e) =>
+                      editor.chain().focus().setColor(e.target.value).run()
+                    }
+                    className="opacity-0 w-0 h-0"
+                  />
+                </label>
+              </div>
+
+              <span className="w-px h-4 bg-slate-200 mx-1" />
+
+              <div className="flex items-center gap-1">
+                <Highlighter className="w-3.5 h-3.5 text-slate-400 mr-0.5" />
+                {RESALTADOS.map((r) => (
+                  <button
+                    key={r.color}
+                    type="button"
+                    title={`Resaltar ${r.label}`}
+                    onClick={() =>
+                      editor
+                        .chain()
+                        .focus()
+                        .toggleHighlight({ color: r.color })
+                        .run()
+                    }
+                    className="w-4 h-4 rounded border border-slate-200 cursor-pointer hover:scale-110 transition"
+                    style={{ backgroundColor: r.color }}
+                  />
+                ))}
+              </div>
+
+              <button
+                type="button"
+                title="Quitar formato"
+                onClick={() =>
+                  editor.chain().focus().unsetAllMarks().clearNodes().run()
+                }
+                className="p-1.5 rounded-lg text-slate-500 hover:bg-rose-50 hover:text-rose-600 transition cursor-pointer ml-1"
+              >
+                <Eraser className="w-3.5 h-3.5" />
+              </button>
+            </>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {estadoGuardado === 'saving' && (
+            <span className="inline-flex items-center gap-1 text-[11px] text-amber-600 font-medium">
+              <Loader2 className="w-3 h-3 animate-spin" />
+              Guardando…
+            </span>
+          )}
+          {estadoGuardado === 'saved' && (
+            <span className="inline-flex items-center gap-1 text-[11px] text-emerald-600 font-medium">
+              <Check className="w-3 h-3" />
+              Guardado
+            </span>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setModoAvanzado((v) => !v)}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-semibold border transition cursor-pointer ${
+              modoAvanzado
+                ? 'bg-violet-50 border-violet-200 text-violet-700'
+                : 'bg-slate-50 border-slate-200 text-slate-500 hover:text-slate-700'
+            }`}
+          >
+            <SlidersHorizontal className="w-3 h-3" />
+            {modoAvanzado ? 'Avanzada' : 'Básica'}
+          </button>
+        </div>
+      </div>
+
+      <div
+        className={
+          estilo === 'cita' ? 'italic pl-2 border-l-2 border-violet-300' : ''
+        }
+      >
+        <EditorContent editor={editor} />
+      </div>
+    </div>
+  );
+}
