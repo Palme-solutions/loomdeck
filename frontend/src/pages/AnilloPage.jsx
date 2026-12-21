@@ -1,6 +1,6 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Layers, LayoutGrid, SlidersHorizontal } from 'lucide-react';
+import { Layers, LayoutGrid, SlidersHorizontal, RefreshCw } from 'lucide-react';
 import { getTemas } from '../api';
 import CarruselTemas from '../components/CarruselTemas';
 
@@ -21,16 +21,34 @@ export default function AnilloPage() {
   const [vistaArriba, setVistaArriba] = useState(false);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
+  const [es401, setEs401] = useState(false);
 
-  useEffect(() => {
+  const cargarTemas = useCallback(() => {
+    setCargando(true);
+    setError('');
+    setEs401(false);
+
     getTemas()
       .then((res) => setTemas(res.data))
       .catch((err) => {
         console.error(err);
-        setError('No se pudo conectar con Django en http://127.0.0.1:8000/api/');
+        if (err.response?.status === 401) {
+          setEs401(true);
+          setError('Tu sesión expiró. Vuelve a iniciar sesión para ver tus temas.');
+        } else if (err.response) {
+          setError(
+            `Error del servidor (${err.response.status}) al cargar tus temas. Intenta de nuevo en un momento.`
+          );
+        } else {
+          setError('No se pudo conectar con el servidor. Revisa tu conexión e intenta de nuevo.');
+        }
       })
       .finally(() => setCargando(false));
   }, []);
+
+  useEffect(() => {
+    cargarTemas();
+  }, [cargarTemas]);
 
   // Guardar siempre la última posición del anillo
   useEffect(() => {
@@ -87,7 +105,28 @@ export default function AnilloPage() {
       </div>
 
       {cargando && <p className="text-slate-600 text-sm">Cargando tus temas...</p>}
-      {error && <p className="text-rose-500 text-sm">{error}</p>}
+
+      {error && (
+        <div className="text-center bg-white/80 backdrop-blur-md p-6 rounded-3xl border border-rose-200 shadow-sm space-y-3 max-w-md">
+          <p className="text-rose-600 text-sm font-medium">{error}</p>
+          {es401 ? (
+            <button
+              onClick={() => navigate('/login')}
+              className="px-5 py-2 rounded-2xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold transition cursor-pointer"
+            >
+              Iniciar sesión
+            </button>
+          ) : (
+            <button
+              onClick={cargarTemas}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              Reintentar
+            </button>
+          )}
+        </div>
+      )}
 
       {!cargando && !error && total === 0 && (
         <div className="text-center bg-white/80 backdrop-blur-md p-8 rounded-3xl border border-violet-200 shadow-lg">

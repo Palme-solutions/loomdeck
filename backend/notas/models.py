@@ -3,12 +3,26 @@ import uuid
 from django.conf import settings
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.db import models
+from django.db.models.signals import post_delete, pre_save
+from django.dispatch import receiver
 from django.utils.text import slugify
 
 
 def ruta_imagen_entrada(instance, filename):
     ext = os.path.splitext(filename)[1].lower() or '.jpg'
     return f"entradas/{uuid.uuid4().hex}{ext}"
+
+
+def _borrar_archivo_imagen(imagen_field):
+    """Elimina la imagen en Cloudinary o en disco local sin romper la petición si falla."""
+    if not imagen_field or not imagen_field.name:
+        return
+    try:
+        storage = imagen_field.storage
+        storage.delete(imagen_field.name)
+    except Exception:
+        # Si ya no existe en Cloudinary o hay un error temporal de red, no bloqueamos el borrado/edición
+        pass
 
 
 class Tema(models.Model):
@@ -121,3 +135,23 @@ class Entrada(models.Model):
 
     def __str__(self):
         return f"Entrada #{self.id} ({self.tema.titulo})"
+
+
+@receiver(post_delete, sender=Entrada)
+def eliminar_imagen_al_borrar_entrada(sender, instance, **kwargs):
+    """Limpia la foto en Cloudinary/disco al eliminar una entrada."""
+    _borrar_archivo_imagen(instance.imagen)
+
+
+@receiver(pre_save, sender=Entrada)
+def eliminar_imagen_al_reemplazar(sender, instance, **kwargs):
+    """Limpia la foto anterior en Cloudinary/disco si el usuario la cambió o la quitó."""
+    if not instance.pk:
+        return
+    try:
+        anterior = Entrada.objects.get(pk=instance.pk)
+    except Entrada.DoesNotExist:
+        return
+
+    if anterior.imagen and anterior.imagen.name != getattr(instance.imagen, 'name', None):
+        _borrar_archivo_imagen(anterior.imagen)
