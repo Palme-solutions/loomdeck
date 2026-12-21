@@ -118,7 +118,7 @@ export default function EditorRico({
   return (
     <div className="space-y-2">
       <div className="pb-2 border-b border-slate-100 space-y-2">
-        {/* Fila 1: Controles principales + botón Avanzada siempre anclado a la derecha */}
+        {/* Fila 1: B, I, U, S + Cita, Código, Bloque + botón Avanzada anclado a la derecha */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1">
             <button
@@ -146,6 +146,15 @@ export default function EditorRico({
               className={btnBase(editor.isActive('underline'))}
             >
               <UnderlineIcon className="w-3.5 h-3.5" />
+            </button>
+
+            <button
+              type="button"
+              title="Tachado"
+              onClick={() => editor.chain().focus().toggleStrike().run()}
+              className={btnBase(editor.isActive('strike'))}
+            >
+              <Strikethrough className="w-3.5 h-3.5" />
             </button>
 
             <span className="w-px h-4 bg-slate-200 mx-0.5" />
@@ -222,20 +231,9 @@ export default function EditorRico({
           </div>
         </div>
 
-        {/* Fila 2: Herramientas avanzadas en su propia línea ordenada */}
+        {/* Fila 2: Tipografía, colores y resaltado */}
         {modoAvanzado && (
           <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100/90">
-            <button
-              type="button"
-              title="Tachado"
-              onClick={() => editor.chain().focus().toggleStrike().run()}
-              className={btnBase(editor.isActive('strike'))}
-            >
-              <Strikethrough className="w-3.5 h-3.5" />
-            </button>
-
-            <span className="w-px h-4 bg-slate-200 mx-0.5" />
-
             <select
               value={editor.getAttributes('textStyle').fontFamily || ''}
               onChange={(e) => {
