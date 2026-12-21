@@ -7,13 +7,17 @@ const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
+  const esRutaPublica =
+    config.url?.includes('auth/login') ||
+    config.url?.includes('auth/register') ||
+    config.url?.includes('auth/google');
+
   const token = localStorage.getItem('loomdeck_access');
-  if (token) {
+  if (token && !esRutaPublica) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
 });
-
 // Auth
 export const loginUsuario = (datos) => api.post('auth/login/', datos);
 export const registrarUsuario = (datos) => api.post('auth/register/', datos);
