@@ -11,9 +11,6 @@ import {
   Check,
   Pencil,
   Trash2,
-  Code2,
-  Quote,
-  FileText,
   Lock,
   Globe,
   Image as ImageIcon,
@@ -29,7 +26,7 @@ import {
 } from '../api';
 import { ICON_MAP } from '../constants/temaConfig';
 import { cfgDesdeEntrada } from '../constants/imagenLayouts';
-import { htmlATexto, quitarEtiquetasHtml, textoAHtml } from '../utils/htmlBloques';
+import { quitarEtiquetasHtml } from '../utils/htmlBloques';
 import useImagenAdjunta from '../hooks/useImagenAdjunta';
 import EditorRico from '../components/EditorRico';
 import ModalRecorteImagen from '../components/ModalRecorteImagen';
@@ -344,14 +341,6 @@ export default function TemaPage() {
     }
     (destino === 'nueva' ? nueva : edicion).seleccionar(archivo);
     setRecorteDe(destino);
-  };
-
-  const cambiarEstilo = (nuevo) => {
-    if (nuevo === estilo) return;
-    if (nuevo === 'codigo') setContenido(htmlATexto(contenido));
-    else if (estilo === 'codigo') setContenido(textoAHtml(contenido));
-    setContenidoJson(null);
-    setEstilo(nuevo);
   };
 
   const iniciarRespuesta = (id) => {
@@ -816,35 +805,6 @@ export default function TemaPage() {
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-1.5">
-            <label className="flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition cursor-pointer">
-              <ImageIcon className="w-3.5 h-3.5" />
-              {nueva.preview ? 'Cambiar foto' : 'Foto'}
-              <input
-                type="file"
-                accept="image/*"
-                onChange={(e) => elegirArchivo(e, 'nueva')}
-                className="hidden"
-              />
-            </label>
-
-            {TIPOS_ENTRADA.map(({ tipo, label, Icon }) => (
-                
-              <button
-                key={tipo}
-                type="button"
-                onClick={() => cambiarEstilo(tipo)}
-                aria-pressed={estilo === tipo}
-                className={`flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl text-xs font-medium transition cursor-pointer ${
-                  estilo === tipo
-                    ? 'bg-violet-600 text-white shadow-sm'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                {label}
-              </button>
-            ))}
-
             <label className="flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition cursor-pointer">
               <ImageIcon className="w-3.5 h-3.5" />
               {nueva.preview ? 'Cambiar foto' : 'Foto'}
