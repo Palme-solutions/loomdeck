@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { GoogleLogin } from '@react-oauth/google';
 import { Sparkles, ArrowRight, LogIn, UserPlus } from 'lucide-react';
-import { loginUsuario, registrarUsuario, getMe } from '../api';
+import api, { loginUsuario, registrarUsuario, getMe } from '../api';
 
 export default function LoginPage({ setPerfil }) {
   const navigate = useNavigate();
@@ -13,29 +14,31 @@ export default function LoginPage({ setPerfil }) {
   const [error, setError] = useState('');
   const [cargando, setCargando] = useState(false);
 
+  const finalizarSesion = async (access, refresh) => {
+    localStorage.setItem('loomdeck_access', access);
+    localStorage.setItem('loomdeck_refresh', refresh);
+
+    const meRes = await getMe();
+    setPerfil((prev) => ({
+      ...prev,
+      nombre: meRes.data.username,
+      email: meRes.data.email || '',
+    }));
+
+    navigate('/');
+  };
+
   const enviar = async (e) => {
     e.preventDefault();
     setError('');
     setCargando(true);
     try {
-      let res;
-      if (modo === 'register') {
-        res = await registrarUsuario({ username, email, password });
-      } else {
-        res = await loginUsuario({ username, password });
-      }
+      const res =
+        modo === 'register'
+          ? await registrarUsuario({ username, email, password })
+          : await loginUsuario({ username, password });
 
-      localStorage.setItem('loomdeck_access', res.data.access);
-      localStorage.setItem('loomdeck_refresh', res.data.refresh);
-
-      const meRes = await getMe();
-      setPerfil((prev) => ({
-        ...prev,
-        nombre: meRes.data.username,
-        email: meRes.data.email || '',
-      }));
-
-      navigate('/');
+      await finalizarSesion(res.data.access, res.data.refresh);
     } catch (err) {
       const msg =
         err.response?.data?.error ||
@@ -47,13 +50,31 @@ export default function LoginPage({ setPerfil }) {
     }
   };
 
+  const loginConGoogle = async (credentialResponse) => {
+    setError('');
+    setCargando(true);
+    try {
+      const res = await api.post('/auth/google/', {
+        credential: credentialResponse.credential,
+      });
+      await finalizarSesion(res.data.access, res.data.refresh);
+    } catch (err) {
+      const msg =
+        err.response?.data?.detail ||
+        'No se pudo iniciar sesión con Google.';
+      setError(msg);
+    } finally {
+      setCargando(false);
+    }
+  };
+
   return (
-    <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-6 py-12">
+    <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 sm:px-6 py-10 sm:py-12">
       <motion.div
         initial={{ opacity: 0, y: 18 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4 }}
-        className="max-w-md w-full p-8 rounded-3xl bg-white/85 backdrop-blur-xl border border-white shadow-xl space-y-6"
+        className="max-w-md w-full p-6 sm:p-8 rounded-3xl bg-white/85 backdrop-blur-xl border border-white shadow-xl space-y-6"
       >
         <div className="text-center space-y-2">
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-violet-50 border border-violet-200/80 text-xs font-semibold text-violet-700">
@@ -68,6 +89,26 @@ export default function LoginPage({ setPerfil }) {
               ? 'Accede a tu anillo de temas y tus hilos.'
               : 'Empieza a organizar tus notas en hilos.'}
           </p>
+        </div>
+
+        {/* Botón de Google */}
+        <div className="flex justify-center">
+          <GoogleLogin
+            onSuccess={loginConGoogle}
+            onError={() => setError('No se pudo iniciar sesión con Google.')}
+            shape="pill"
+            size="large"
+            text={modo === 'login' ? 'continue_with' : 'signup_with'}
+            width="300"
+          />
+        </div>
+
+        <div className="flex items-center gap-3">
+          <div className="h-px flex-1 bg-slate-200" />
+          <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">
+            o con tu cuenta
+          </span>
+          <div className="h-px flex-1 bg-slate-200" />
         </div>
 
         <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-violet-50/80">
@@ -114,7 +155,7 @@ export default function LoginPage({ setPerfil }) {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               placeholder="tu_usuario"
-              className="w-full px-4 py-2.5 rounded-xl bg-white border border-slate-200 focus:outline-none focus:border-violet-400 text-sm"
+              className="w-full px-4 py-2.5 rounded-xl bg-white border border-slate-200 focus:outline-none focus:border-violet-400 text-base sm:text-sm"
             />
           </div>
 
@@ -128,7 +169,7 @@ export default function LoginPage({ setPerfil }) {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="tu@correo.com"
-                className="w-full px-4 py-2.5 rounded-xl bg-white border border-slate-200 focus:outline-none focus:border-violet-400 text-sm"
+                className="w-full px-4 py-2.5 rounded-xl bg-white border border-slate-200 focus:outline-none focus:border-violet-400 text-base sm:text-sm"
               />
             </div>
           )}
@@ -140,10 +181,11 @@ export default function LoginPage({ setPerfil }) {
             <input
               type="password"
               required
+              minLength={modo === 'register' ? 10 : undefined}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full px-4 py-2.5 rounded-xl bg-white border border-slate-200 focus:outline-none focus:border-violet-400 text-sm"
+              className="w-full px-4 py-2.5 rounded-xl bg-white border border-slate-200 focus:outline-none focus:border-violet-400 text-base sm:text-sm"
             />
           </div>
 
