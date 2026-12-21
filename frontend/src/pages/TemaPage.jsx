@@ -56,9 +56,9 @@ function TextoEntrada({ estilo, html, color, sobreImagen = false }) {
       ? '[&_blockquote]:border-l-4 [&_blockquote]:border-white/70 [&_blockquote]:pl-3 [&_blockquote]:py-1 [&_blockquote]:my-2 [&_blockquote]:italic [&_blockquote]:bg-white/10 [&_blockquote]:rounded-r-xl'
       : '[&_blockquote]:border-l-4 [&_blockquote]:border-violet-400 [&_blockquote]:pl-3 [&_blockquote]:py-1 [&_blockquote]:my-2 [&_blockquote]:italic [&_blockquote]:text-slate-600 [&_blockquote]:bg-violet-50/50 [&_blockquote]:rounded-r-xl',
     sobreImagen
-      ? '[&_code]:bg-black/30 [&_code]:text-white [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded-md [&_code]:font-mono [&_code]:text-[0.88em]'
-      : '[&_code]:bg-slate-100 [&_code]:text-violet-700 [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded-md [&_code]:font-mono [&_code]:text-[0.88em]',
-    '[&_pre]:bg-[#0f172a] [&_pre]:text-slate-100 [&_pre]:p-3 [&_pre]:rounded-xl [&_pre]:overflow-x-auto [&_pre]:my-2 [&_pre_code]:bg-transparent [&_pre_code]:text-inherit [&_pre_code]:p-0',
+      ? '[&_code]:bg-black/30 [&_code]:text-white [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded-md [&_code]:font-mono [&_code]:text-[0.88em] [&_code]:not-italic'
+      : '[&_code]:bg-slate-100 [&_code]:text-violet-700 [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded-md [&_code]:font-mono [&_code]:text-[0.88em] [&_code]:not-italic',
+    '[&_pre]:bg-[#0f172a] [&_pre]:text-slate-100 [&_pre]:p-3 [&_pre]:rounded-xl [&_pre]:overflow-x-auto [&_pre]:my-2 [&_pre]:not-italic [&_pre_code]:bg-transparent [&_pre_code]:text-inherit [&_pre_code]:p-0',
   ].join(' ');
 
   if (estilo === 'cita') {
@@ -272,7 +272,7 @@ export default function TemaPage() {
     } catch {
       b = null;
     }
-    setEstilo(b?.estilo || 'normal');
+    setEstilo('normal');
     setContenido(b?.contenido || '');
     setContenidoJson(b?.json || null);
   }, [claveBorrador]);
@@ -281,7 +281,7 @@ export default function TemaPage() {
     const t = setTimeout(() => {
       try {
         if (contenido.trim()) {
-          localStorage.setItem(claveBorrador, JSON.stringify({ estilo, contenido, json: contenidoJson }));
+          localStorage.setItem(claveBorrador, JSON.stringify({ estilo: 'normal', contenido, json: contenidoJson }));
         } else {
           localStorage.removeItem(claveBorrador);
         }
@@ -290,7 +290,7 @@ export default function TemaPage() {
       }
     }, 600);
     return () => clearTimeout(t);
-  }, [claveBorrador, estilo, contenido, contenidoJson]);
+  }, [claveBorrador, contenido, contenidoJson]);
 
   /* ---------------- drawer: tecla Esc ---------------- */
   useEffect(() => {
@@ -352,8 +352,7 @@ export default function TemaPage() {
     e.preventDefault();
     if (!tema || enviando) return;
 
-    const esCodigo = estilo === 'codigo';
-    const textoPlano = esCodigo ? contenido.trim() : quitarEtiquetasHtml(contenido);
+    const textoPlano = quitarEtiquetasHtml(contenido);
     if (!textoPlano && !nueva.preview) {
       avisar('error', 'Escribe algo o agrega una foto.');
       return;
@@ -364,11 +363,11 @@ export default function TemaPage() {
       const fd = new FormData();
       fd.append('tema', tema.id);
       if (respondiendoA) fd.append('padre', respondiendoA);
-      fd.append('contenido', esCodigo ? contenido : contenido.trim());
-      if (!esCodigo && contenidoJson) fd.append('contenido_json', JSON.stringify(contenidoJson));
-      fd.append('estilo_tarjeta', estilo);
+      fd.append('contenido', contenido.trim());
+      if (contenidoJson) fd.append('contenido_json', JSON.stringify(contenidoJson));
+      fd.append('estilo_tarjeta', 'normal');
       fd.append('es_comentario', 'false');
-      nueva.aFormData(fd, { esCodigo });
+      nueva.aFormData(fd, { esCodigo: false });
 
       await crearEntrada(fd);
       setContenido('');
@@ -548,7 +547,6 @@ export default function TemaPage() {
               setJsonEdicion(json);
             }}
             onAutoSave={(html, json) => autoguardarEdicion(entrada.id, html, json)}
-            estilo={entrada.estilo_tarjeta}
             placeholder="Edita tu nota..."
           />
         )}
@@ -766,29 +764,14 @@ export default function TemaPage() {
           </div>
         )}
 
-        {estilo === 'codigo' ? (
-          <textarea
-            rows={5}
-            placeholder="Pega o escribe tu código aquí..."
-            value={contenido}
-            onChange={(e) => setContenido(e.target.value)}
-            className="w-full p-3.5 rounded-2xl bg-slate-50 border border-slate-200 focus:outline-none focus:border-violet-400 resize-none font-mono text-base sm:text-xs text-slate-800"
-          />
-        ) : (
-          <EditorRico
-            value={contenido}
-            onChange={(html, json) => {
-              setContenido(html);
-              setContenidoJson(json);
-            }}
-            estilo={estilo}
-            placeholder={
-              estilo === 'cita'
-                ? 'Escribe una cita o frase clave...'
-                : 'Escribe una idea, apunte o reflexión...'
-            }
-          />
-        )}
+        <EditorRico
+          value={contenido}
+          onChange={(html, json) => {
+            setContenido(html);
+            setContenidoJson(json);
+          }}
+          placeholder="Escribe una idea, apunte o reflexión..."
+        />
 
         {nueva.preview && (
           <PanelImagen
@@ -797,9 +780,9 @@ export default function TemaPage() {
             onChange={nueva.cambiar}
             onRecortar={() => setRecorteDe('nueva')}
             onQuitar={nueva.limpiar}
-            esCodigo={estilo === 'codigo'}
+            esCodigo={false}
             html={contenido}
-            renderTexto={(h, o) => textoPreview(estilo, h, o)}
+            renderTexto={(h, o) => textoPreview('normal', h, o)}
           />
         )}
 
