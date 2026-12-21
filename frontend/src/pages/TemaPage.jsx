@@ -816,11 +816,19 @@ export default function TemaPage() {
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-1.5">
-            {[
-              { id: 'normal', label: 'Normal', Icon: FileText },
-              { id: 'cita', label: 'Cita', Icon: Quote },
-              { id: 'codigo', label: 'Código', Icon: Code2 },
-            ].map(({ id: tipo, label, Icon }) => (
+            <label className="flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition cursor-pointer">
+              <ImageIcon className="w-3.5 h-3.5" />
+              {nueva.preview ? 'Cambiar foto' : 'Foto'}
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => elegirArchivo(e, 'nueva')}
+                className="hidden"
+              />
+            </label>
+
+            {TIPOS_ENTRADA.map(({ tipo, label, Icon }) => (
+                
               <button
                 key={tipo}
                 type="button"

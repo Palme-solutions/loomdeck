@@ -149,27 +149,42 @@ export default function EditorRico({
             type="button"
             title="Cita (solo el párrafo seleccionado)"
             onClick={() => editor.chain().focus().toggleBlockquote().run()}
-            className={btnBase(editor.isActive('blockquote'))}
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
+              editor.isActive('blockquote')
+                ? 'bg-violet-600 text-white shadow-sm'
+                : 'text-slate-600 hover:bg-violet-50 hover:text-violet-700'
+            }`}
           >
             <Quote className="w-3.5 h-3.5" />
+            <span>Cita</span>
           </button>
 
           <button
             type="button"
             title="Código en línea"
             onClick={() => editor.chain().focus().toggleCode().run()}
-            className={btnBase(editor.isActive('code'))}
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
+              editor.isActive('code')
+                ? 'bg-violet-600 text-white shadow-sm'
+                : 'text-slate-600 hover:bg-violet-50 hover:text-violet-700'
+            }`}
           >
             <Code className="w-3.5 h-3.5" />
+            <span>Código</span>
           </button>
 
           <button
             type="button"
             title="Bloque de código"
             onClick={() => editor.chain().focus().toggleCodeBlock().run()}
-            className={btnBase(editor.isActive('codeBlock'))}
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
+              editor.isActive('codeBlock')
+                ? 'bg-violet-600 text-white shadow-sm'
+                : 'text-slate-600 hover:bg-violet-50 hover:text-violet-700'
+            }`}
           >
             <FileCode2 className="w-3.5 h-3.5" />
+            <span>Bloque</span>
           </button>
 
           {modoAvanzado && (
