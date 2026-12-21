@@ -102,10 +102,14 @@ class EntradaSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'fecha_creacion']
 
     def to_internal_value(self, data):
-        data = data.copy() if hasattr(data, 'copy') else dict(data)
+        # Convertir QueryDict a dict normal de Python para evitar listas/strings crudos
+        if hasattr(data, 'dict'):
+            data = data.dict()
+        else:
+            data = dict(data)
 
         # Permitir borrar la imagen enviando imagen='' en FormData o JSON
-        if 'imagen' in data and data['imagen'] in ('', 'null', 'None'):
+        if 'imagen' in data and data['imagen'] in ('', 'null', 'None', 'undefined'):
             data['imagen'] = None
 
         # Parsear strings JSON provenientes de FormData multipart
@@ -113,7 +117,7 @@ class EntradaSerializer(serializers.ModelSerializer):
             val = data.get(campo_json)
             if isinstance(val, str):
                 val_strip = val.strip()
-                if not val_strip:
+                if not val_strip or val_strip in ('null', 'None', 'undefined'):
                     data[campo_json] = {} if campo_json == 'imagen_extra' else None
                 else:
                     try:
