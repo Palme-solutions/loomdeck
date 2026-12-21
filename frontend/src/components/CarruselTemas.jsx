@@ -98,7 +98,7 @@ export default function CarruselTemas({
                 rotateY: -Math.sin(anguloRad) * (vistaArriba ? 14 : 22),
               }}
               transition={{ type: 'spring', stiffness: 170, damping: 22 }}
-              className="absolute w-56 h-60 sm:w-64 sm:h-68 rounded-[24px] sm:rounded-[26px] p-4 sm:p-5 flex flex-col justify-between cursor-pointer select-none border-2 backdrop-blur-md"
+              className="group absolute w-56 h-60 sm:w-64 sm:h-68 rounded-[24px] sm:rounded-[26px] p-4 sm:p-5 flex flex-col justify-between cursor-pointer select-none border-2 backdrop-blur-md"
               style={{
                 zIndex: Math.round(profundidad * 100),
                 background: `linear-gradient(155deg, ${colorSoft} 0%, ${tema.color_acento}42 100%)`,
@@ -135,11 +135,11 @@ export default function CarruselTemas({
               </div>
 
               <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
-                <span>
+                <span className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-[11px] text-slate-600">
                   {esActivo ? 'Al frente' : esMovil ? 'Toca para girar' : 'Clic para girar'}
                 </span>
                 <span
-                  className="w-3 h-3 rounded-full ring-2 ring-white/80"
+                  className="w-3 h-3 rounded-full ring-2 ring-white/80 ml-auto"
                   style={{ backgroundColor: tema.color_acento }}
                 />
               </div>
@@ -148,7 +148,7 @@ export default function CarruselTemas({
         })}
       </div>
 
-      {/* Controles cómodos para pulgar en móvil */}
+      {/* Controles cómodos y estables (flechas siempre en la misma posición) */}
       <div className="relative z-20 flex items-center justify-center gap-3 sm:gap-4 mt-4 sm:mt-8 px-4 w-full max-w-md">
         <button
           onClick={() => onMover(-1)}
@@ -160,7 +160,8 @@ export default function CarruselTemas({
 
         <button
           onClick={() => onEntrarTema(temaActual)}
-          className="flex-1 min-w-0 max-w-[240px] px-4 sm:px-8 py-3 rounded-2xl font-semibold text-sm text-white transition cursor-pointer shadow-lg hover:brightness-105 active:scale-[0.98] truncate"
+          title={`Entrar a ${temaActual?.titulo || ''}`}
+          className="w-56 sm:w-64 shrink-0 px-4 py-3 rounded-2xl font-semibold text-sm text-white transition cursor-pointer shadow-lg hover:brightness-105 active:scale-[0.98] truncate text-center"
           style={{
             background: `linear-gradient(135deg, ${
               temaActual?.color_acento || '#8b5cf6'

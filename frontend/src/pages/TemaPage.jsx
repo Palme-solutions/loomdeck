@@ -15,6 +15,9 @@ import {
   Globe,
   Image as ImageIcon,
   X,
+  Search,
+  Download,
+  RefreshCw,
 } from 'lucide-react';
 import {
   getTemas,
@@ -43,6 +46,18 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
 
 const MAX_MB_IMAGEN = 10;
 const fechaLocal = (f) => new Date(f).toLocaleString('es-CL');
+
+function descargarArchivo(nombre, contenido, mime) {
+  const blob = new Blob([contenido], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = nombre;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
 
 /* ------------------------------------------------------------------ */
 
@@ -157,6 +172,7 @@ function BotonBorrar({ onConfirmar, conTexto = false }) {
     <button
       type="button"
       onClick={() => setPidiendo(true)}
+      aria-label="Borrar entrada"
       className="flex items-center gap-1 text-slate-400 hover:text-rose-500 transition cursor-pointer"
     >
       <Trash2 className="w-3.5 h-3.5" />
@@ -174,10 +190,11 @@ export default function TemaPage() {
   const [tema, setTema] = useState(null);
   const [entradas, setEntradas] = useState([]);
   const [cargando, setCargando] = useState(true);
+  const [errorCarga, setErrorCarga] = useState('');
   const [aviso, setAviso] = useState(null);
 
   // Compositor
-  const [estilo, setEstilo] = useState('normal');
+  const [, setEstilo] = useState('normal');
   const [contenido, setContenido] = useState('');
   const [contenidoJson, setContenidoJson] = useState(null);
   const [respondiendoA, setRespondiendoA] = useState(null);
@@ -194,6 +211,10 @@ export default function TemaPage() {
   const autoguardadoRef = useRef(false);
 
   const [recorteDe, setRecorteDe] = useState(null);
+
+  // Búsqueda y exportación
+  const [busqueda, setBusqueda] = useState('');
+  const [menuExportar, setMenuExportar] = useState(false);
 
   // Varios
   const [copiadoId, setCopiadoId] = useState(null);
@@ -216,40 +237,42 @@ export default function TemaPage() {
   useEffect(() => () => clearTimeout(avisoTimer.current), []);
 
   /* ---------------- carga de datos ---------------- */
-  useEffect(() => {
-    let activo = true;
+  const cargarTodo = useCallback(async () => {
     setCargando(true);
+    setErrorCarga('');
+    try {
+      const resTemas = await getTemas();
+      const encontrado =
+        resTemas.data.find((t) => t.slug === slug || String(t.id) === String(slug)) || null;
+      setTema(encontrado);
+      if (encontrado) {
+        const resEntradas = await getEntradasPorTema(encontrado.id);
+        setEntradas(resEntradas.data);
+      }
+    } catch (err) {
+      console.error(err);
+      setErrorCarga(
+        err.response?.status === 401
+          ? 'Tu sesión expiró. Vuelve a iniciar sesión.'
+          : 'No se pudo cargar el tema. Revisa tu conexión.'
+      );
+    } finally {
+      setCargando(false);
+    }
+  }, [slug]);
+
+  useEffect(() => {
     setTema(null);
     setEntradas([]);
     setComentariosAbiertos(false);
     setEditandoId(null);
     setRespondiendoA(null);
+    setBusqueda('');
+    setMenuExportar(false);
     nueva.limpiar();
-
-    (async () => {
-      try {
-        const resTemas = await getTemas();
-        const encontrado =
-          resTemas.data.find((t) => t.slug === slug || String(t.id) === String(slug)) || null;
-        if (!activo) return;
-        setTema(encontrado);
-        if (encontrado) {
-          const resEntradas = await getEntradasPorTema(encontrado.id);
-          if (activo) setEntradas(resEntradas.data);
-        }
-      } catch (err) {
-        console.error(err);
-        if (activo) avisar('error', 'No se pudo cargar el tema.');
-      } finally {
-        if (activo) setCargando(false);
-      }
-    })();
-
-    return () => {
-      activo = false;
-    };
+    cargarTodo();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slug, avisar]);
+  }, [cargarTodo]);
 
   const recargar = useCallback(async () => {
     if (!tema) return;
@@ -280,8 +303,11 @@ export default function TemaPage() {
   useEffect(() => {
     const t = setTimeout(() => {
       try {
-        if (contenido.trim()) {
-          localStorage.setItem(claveBorrador, JSON.stringify({ estilo: 'normal', contenido, json: contenidoJson }));
+        if (quitarEtiquetasHtml(contenido).trim()) {
+          localStorage.setItem(
+            claveBorrador,
+            JSON.stringify({ estilo: 'normal', contenido, json: contenidoJson })
+          );
         } else {
           localStorage.removeItem(claveBorrador);
         }
@@ -292,13 +318,33 @@ export default function TemaPage() {
     return () => clearTimeout(t);
   }, [claveBorrador, contenido, contenidoJson]);
 
-  /* ---------------- drawer: tecla Esc ---------------- */
+  /* ---------------- advertencia beforeunload si hay cambios sin guardar ---------------- */
+  const haySinPublicar = Boolean(
+    quitarEtiquetasHtml(contenido).trim() || nueva.preview || editandoId !== null
+  );
+
   useEffect(() => {
-    if (!comentariosAbiertos) return undefined;
-    const onKey = (e) => e.key === 'Escape' && setComentariosAbiertos(false);
+    if (!haySinPublicar) return undefined;
+    const onBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [haySinPublicar]);
+
+  /* ---------------- drawer y menú exportar: tecla Esc ---------------- */
+  useEffect(() => {
+    if (!comentariosAbiertos && !menuExportar) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        setComentariosAbiertos(false);
+        setMenuExportar(false);
+      }
+    };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [comentariosAbiertos]);
+  }, [comentariosAbiertos, menuExportar]);
 
   const { principales, respuestasPor, comentariosExternos } = useMemo(() => {
     const propias = entradas.filter((e) => !e.es_comentario);
@@ -312,6 +358,80 @@ export default function TemaPage() {
       comentariosExternos: entradas.filter((e) => e.es_comentario),
     };
   }, [entradas]);
+
+  const principalesFiltradas = useMemo(() => {
+    const q = busqueda.trim().toLowerCase();
+    if (!q) return principales;
+    return principales.filter((e) => {
+      const txtPrincipal = quitarEtiquetasHtml(e.contenido || '').toLowerCase();
+      if (txtPrincipal.includes(q)) return true;
+      const resps = respuestasPor.get(e.id) || [];
+      return resps.some((r) =>
+        quitarEtiquetasHtml(r.contenido || '').toLowerCase().includes(q)
+      );
+    });
+  }, [principales, respuestasPor, busqueda]);
+
+  /* ---------------- exportación ---------------- */
+  const exportarMarkdown = () => {
+    if (!tema) return;
+    const lineas = [
+      `# ${tema.titulo}`,
+      tema.descripcion ? `\n> ${tema.descripcion}\n` : '',
+      `Exportado el ${fechaLocal(new Date())}\n`,
+      '---\n',
+    ];
+    principales.forEach((e, i) => {
+      lineas.push(`## Entrada ${i + 1} (${fechaLocal(e.fecha_creacion)})`);
+      if (e.imagen) lineas.push(`![Imagen](${e.imagen})`);
+      lineas.push(quitarEtiquetasHtml(e.contenido || '') || '*(Sin texto)*');
+      const resps = respuestasPor.get(e.id) || [];
+      resps.forEach((r) => {
+        lineas.push(`\n> **Respuesta (${fechaLocal(r.fecha_creacion)}):**`);
+        if (r.imagen) lineas.push(`> ![Imagen](${r.imagen})`);
+        lineas.push(`> ${quitarEtiquetasHtml(r.contenido || '')}`);
+      });
+      lineas.push('\n---\n');
+    });
+    descargarArchivo(`${tema.slug || `tema-${tema.id}`}.md`, lineas.join('\n'), 'text/markdown;charset=utf-8');
+    setMenuExportar(false);
+    avisar('ok', 'Tema exportado a Markdown.');
+  };
+
+  const exportarJson = () => {
+    if (!tema) return;
+    const data = {
+      tema: {
+        id: tema.id,
+        titulo: tema.titulo,
+        descripcion: tema.descripcion,
+        es_publico: tema.es_publico,
+        exportado_el: new Date().toISOString(),
+      },
+      entradas: principales.map((e) => ({
+        id: e.id,
+        fecha_creacion: e.fecha_creacion,
+        estilo_tarjeta: e.estilo_tarjeta,
+        contenido_html: e.contenido,
+        contenido_texto: quitarEtiquetasHtml(e.contenido || ''),
+        imagen: e.imagen,
+        respuestas: (respuestasPor.get(e.id) || []).map((r) => ({
+          id: r.id,
+          fecha_creacion: r.fecha_creacion,
+          contenido_html: r.contenido,
+          contenido_texto: quitarEtiquetasHtml(r.contenido || ''),
+          imagen: r.imagen,
+        })),
+      })),
+    };
+    descargarArchivo(
+      `${tema.slug || `tema-${tema.id}`}.json`,
+      JSON.stringify(data, null, 2),
+      'application/json;charset=utf-8'
+    );
+    setMenuExportar(false);
+    avisar('ok', 'Tema exportado a JSON.');
+  };
 
   /* ---------------- acciones ---------------- */
   const togglePublico = async () => {
@@ -349,7 +469,7 @@ export default function TemaPage() {
   };
 
   const publicar = async (e) => {
-    e.preventDefault();
+    e?.preventDefault();
     if (!tema || enviando) return;
 
     const textoPlano = quitarEtiquetasHtml(contenido);
@@ -384,6 +504,13 @@ export default function TemaPage() {
       avisar('error', detalle);
     } finally {
       setEnviando(false);
+    }
+  };
+
+  const manejarAtajosCompositor = (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      publicar();
     }
   };
 
@@ -499,6 +626,23 @@ export default function TemaPage() {
   if (cargando) {
     return (
       <p className="relative z-10 text-center text-sm text-slate-600 mt-20">Cargando tema...</p>
+    );
+  }
+
+  if (errorCarga) {
+    return (
+      <div className="relative z-10 text-center mt-20 space-y-4 px-4 max-w-md mx-auto">
+        <div className="p-6 rounded-3xl bg-white/85 border border-rose-200 shadow-sm space-y-3">
+          <p className="text-sm font-medium text-rose-600">{errorCarga}</p>
+          <button
+            onClick={cargarTodo}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            Reintentar
+          </button>
+        </div>
+      </div>
     );
   }
 
@@ -709,6 +853,38 @@ export default function TemaPage() {
             </button>
           )}
 
+          {/* Exportar */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setMenuExportar((v) => !v)}
+              aria-expanded={menuExportar}
+              aria-label="Exportar tema"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-600 transition cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Exportar</span>
+            </button>
+            {menuExportar && (
+              <div className="absolute right-0 mt-1.5 w-36 rounded-2xl bg-white border border-violet-100 shadow-lg p-1.5 z-30">
+                <button
+                  type="button"
+                  onClick={exportarMarkdown}
+                  className="w-full text-left px-3 py-1.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-violet-50 hover:text-violet-700 cursor-pointer"
+                >
+                  Markdown (.md)
+                </button>
+                <button
+                  type="button"
+                  onClick={exportarJson}
+                  className="w-full text-left px-3 py-1.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-violet-50 hover:text-violet-700 cursor-pointer"
+                >
+                  JSON (.json)
+                </button>
+              </div>
+            )}
+          </div>
+
           <button
             onClick={togglePublico}
             className={`flex items-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-semibold border transition cursor-pointer ${
@@ -744,6 +920,7 @@ export default function TemaPage() {
       <form
         ref={compositorRef}
         onSubmit={publicar}
+        onKeyDown={manejarAtajosCompositor}
         className="p-3.5 sm:p-4 rounded-3xl bg-white/85 backdrop-blur-md border border-violet-200/70 shadow-md space-y-3"
       >
         {respondiendoA && (
@@ -787,7 +964,7 @@ export default function TemaPage() {
         )}
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             <label className="flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition cursor-pointer">
               <ImageIcon className="w-3.5 h-3.5" />
               {nueva.preview ? 'Cambiar foto' : 'Foto'}
@@ -798,6 +975,9 @@ export default function TemaPage() {
                 className="hidden"
               />
             </label>
+            <span className="hidden sm:inline text-[11px] text-slate-400">
+              Ctrl + Enter para publicar
+            </span>
           </div>
 
           <button
@@ -813,6 +993,30 @@ export default function TemaPage() {
         </div>
       </form>
 
+      {/* Buscador rápido dentro del tema */}
+      {principales.length > 1 && (
+        <div className="relative">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="search"
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            placeholder={`Buscar en ${principales.length} entradas de este tema...`}
+            className="w-full pl-10 pr-9 py-2.5 rounded-2xl bg-white/80 backdrop-blur-md border border-violet-100 focus:outline-none focus:border-violet-400 text-sm sm:text-xs text-slate-700 shadow-sm"
+          />
+          {busqueda && (
+            <button
+              type="button"
+              onClick={() => setBusqueda('')}
+              aria-label="Limpiar búsqueda"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Feed de hilos propios */}
       <div className="space-y-4 sm:space-y-5 pb-10">
         {principales.length === 0 && (
@@ -821,7 +1025,13 @@ export default function TemaPage() {
           </div>
         )}
 
-        {principales.map((entrada) => {
+        {principales.length > 0 && principalesFiltradas.length === 0 && (
+          <div className="text-center py-10 rounded-3xl bg-white/60 border border-dashed border-violet-200 text-sm text-slate-500 px-4">
+            No se encontraron entradas que coincidan con “{busqueda}”.
+          </div>
+        )}
+
+        {principalesFiltradas.map((entrada) => {
           const respuestas = respuestasPor.get(entrada.id) || [];
           return (
             <div key={entrada.id} className="space-y-2.5">
@@ -860,12 +1070,12 @@ export default function TemaPage() {
         />
       )}
 
-      {/* Aviso flotante */}
+      {/* Aviso flotante (esquina inferior derecha) */}
       {aviso &&
         createPortal(
           <div
             role="status"
-            className={`fixed bottom-5 left-1/2 -translate-x-1/2 z-[10001] max-w-[calc(100vw-2rem)] break-words text-center px-4 py-2.5 rounded-2xl text-xs font-semibold text-white shadow-lg ${
+            className={`fixed bottom-5 right-5 z-[10001] max-w-[calc(100vw-2.5rem)] break-words px-4 py-2.5 rounded-2xl text-xs font-semibold text-white shadow-lg ${
               aviso.tipo === 'error' ? 'bg-rose-600' : 'bg-slate-900'
             }`}
           >
