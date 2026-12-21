@@ -53,8 +53,16 @@ function TextoEntrada({ estilo, html, color, sobreImagen = false }) {
   const limpio = useMemo(() => DOMPurify.sanitize(html || ''), [html]);
   if (!limpio) return null;
 
-  const comun =
-    '[&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_a]:underline [&_a]:underline-offset-2';
+  const comun = [
+    '[&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_a]:underline [&_a]:underline-offset-2',
+    sobreImagen
+      ? '[&_blockquote]:border-l-4 [&_blockquote]:border-white/70 [&_blockquote]:pl-3 [&_blockquote]:py-1 [&_blockquote]:my-2 [&_blockquote]:italic [&_blockquote]:bg-white/10 [&_blockquote]:rounded-r-xl'
+      : '[&_blockquote]:border-l-4 [&_blockquote]:border-violet-400 [&_blockquote]:pl-3 [&_blockquote]:py-1 [&_blockquote]:my-2 [&_blockquote]:italic [&_blockquote]:text-slate-600 [&_blockquote]:bg-violet-50/50 [&_blockquote]:rounded-r-xl',
+    sobreImagen
+      ? '[&_code]:bg-black/30 [&_code]:text-white [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded-md [&_code]:font-mono [&_code]:text-[0.88em]'
+      : '[&_code]:bg-slate-100 [&_code]:text-violet-700 [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded-md [&_code]:font-mono [&_code]:text-[0.88em]',
+    '[&_pre]:bg-[#0f172a] [&_pre]:text-slate-100 [&_pre]:p-3 [&_pre]:rounded-xl [&_pre]:overflow-x-auto [&_pre]:my-2 [&_pre_code]:bg-transparent [&_pre_code]:text-inherit [&_pre_code]:p-0',
+  ].join(' ');
 
   if (estilo === 'cita') {
     return (

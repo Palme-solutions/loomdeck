@@ -10,6 +10,9 @@ import {
   Italic,
   Underline as UnderlineIcon,
   Strikethrough,
+  Quote,
+  Code,
+  FileCode2,
   Highlighter,
   Eraser,
   SlidersHorizontal,
@@ -60,7 +63,10 @@ export default function EditorRico({
     editorProps: {
       attributes: {
         class:
-          'min-h-[96px] max-h-[340px] overflow-y-auto w-full p-3.5 rounded-2xl bg-white/95 border border-slate-200 focus:outline-none focus:border-violet-400 text-sm sm:text-[15px] leading-relaxed text-slate-800 prose prose-sm max-w-none',
+          'min-h-[96px] max-h-[340px] overflow-y-auto w-full p-3.5 rounded-2xl bg-white/95 border border-slate-200 focus:outline-none focus:border-violet-400 text-sm sm:text-[15px] leading-relaxed text-slate-800 prose prose-sm max-w-none ' +
+          '[&_blockquote]:border-l-4 [&_blockquote]:border-violet-400 [&_blockquote]:pl-3 [&_blockquote]:py-1 [&_blockquote]:my-2 [&_blockquote]:italic [&_blockquote]:text-slate-600 [&_blockquote]:bg-violet-50/50 [&_blockquote]:rounded-r-xl ' +
+          '[&_code]:bg-slate-100 [&_code]:text-violet-700 [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded-md [&_code]:font-mono [&_code]:text-[0.88em] ' +
+          '[&_pre]:bg-[#0f172a] [&_pre]:text-slate-100 [&_pre]:p-3 [&_pre]:rounded-xl [&_pre]:overflow-x-auto [&_pre]:my-2 [&_pre_code]:bg-transparent [&_pre_code]:text-inherit [&_pre_code]:p-0',
         'data-placeholder': placeholder,
       },
     },
@@ -135,6 +141,35 @@ export default function EditorRico({
             className={btnBase(editor.isActive('underline'))}
           >
             <UnderlineIcon className="w-3.5 h-3.5" />
+          </button>
+
+          <span className="w-px h-4 bg-slate-200 mx-0.5" />
+
+          <button
+            type="button"
+            title="Cita (solo el párrafo seleccionado)"
+            onClick={() => editor.chain().focus().toggleBlockquote().run()}
+            className={btnBase(editor.isActive('blockquote'))}
+          >
+            <Quote className="w-3.5 h-3.5" />
+          </button>
+
+          <button
+            type="button"
+            title="Código en línea"
+            onClick={() => editor.chain().focus().toggleCode().run()}
+            className={btnBase(editor.isActive('code'))}
+          >
+            <Code className="w-3.5 h-3.5" />
+          </button>
+
+          <button
+            type="button"
+            title="Bloque de código"
+            onClick={() => editor.chain().focus().toggleCodeBlock().run()}
+            className={btnBase(editor.isActive('codeBlock'))}
+          >
+            <FileCode2 className="w-3.5 h-3.5" />
           </button>
 
           {modoAvanzado && (

@@ -80,17 +80,21 @@ export default function useImagenAdjunta() {
   const cambiar = useCallback((patch) => setCfg((c) => ({ ...c, ...patch })), []);
 
   /** Agrega al FormData la imagen y toda su configuración. */
-  const aFormData = useCallback(
+ const aFormData = useCallback(
     (fd, { esCodigo = false } = {}) => {
       if (file) fd.append('imagen', file);
       else if (eliminada) fd.append('imagen', '');
       if (preview) {
-        Object.entries(cfgParaServidor(cfg, esCodigo)).forEach(([k, v]) => fd.append(k, v));
+        Object.entries(cfgParaServidor(cfg, esCodigo)).forEach(([k, v]) => {
+          fd.append(
+            k,
+            typeof v === 'object' && v !== null ? JSON.stringify(v) : v
+          );
+        });
       }
     },
     [file, eliminada, preview, cfg]
   );
-
   return {
     file,
     preview,
