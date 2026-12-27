@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { ICON_MODES, resolverModoIcono } from '../../constants/iconModes';
 import { extraerItemsLista } from '../../utils/extraerItemsLista';
 import useChecklistState from '../../hooks/useCheckListState';
