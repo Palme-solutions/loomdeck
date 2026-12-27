@@ -820,7 +820,6 @@ export default function TemaPage() {
         <SmartWidgetHost
           entradaId={entrada.id}
           html={entrada.contenido || ''}
-          mode={modoTema}
           icono={tema.icono}
           colorAcento={tema.color_acento}
         />

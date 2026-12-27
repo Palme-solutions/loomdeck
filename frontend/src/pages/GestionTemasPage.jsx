@@ -16,34 +16,10 @@ import {
   eliminarTema,
 } from '../api';
 import { ICONOS, ICON_MAP, PALETA_PASTEL } from '../constants/temaConfig';
-import { ICON_MODES } from '../constants/iconModes';
-
-const CLAVE_MODOS_TEMA = 'loomdeck:modos-tema';
-
-const leerModosTema = () => {
-  try {
-    const raw = JSON.parse(localStorage.getItem(CLAVE_MODOS_TEMA) || '{}');
-    return raw && typeof raw === 'object' ? raw : {};
-  } catch {
-    return {};
-  }
-};
-
-const guardarModoTema = (temaId, modo) => {
-  if (!temaId) return;
-  const actuales = leerModosTema();
-  actuales[temaId] = modo || 'default';
-  try {
-    localStorage.setItem(CLAVE_MODOS_TEMA, JSON.stringify(actuales));
-  } catch {
-    /* ignorar */
-  }
-};
 
 export default function GestionTemasPage() {
   const navigate = useNavigate();
   const [temas, setTemas] = useState([]);
-  const [modosPorTema, setModosPorTema] = useState(leerModosTema);
   const [ordenIds, setOrdenIds] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('loomdeck_orden_temas') || '[]');
@@ -57,7 +33,6 @@ export default function GestionTemasPage() {
     descripcion: '',
     color_acento: '#8b5cf6',
     icono: 'book',
-    modo: 'default',
   });
   const [guardando, setGuardando] = useState(false);
 
@@ -65,7 +40,6 @@ export default function GestionTemasPage() {
     try {
       const res = await getTemas();
       setTemas(res.data);
-      setModosPorTema(leerModosTema());
     } catch (err) {
       console.error(err);
     }
@@ -102,7 +76,6 @@ export default function GestionTemasPage() {
       descripcion: '',
       color_acento: '#8b5cf6',
       icono: 'book',
-      modo: 'default',
     });
   };
 
@@ -113,7 +86,6 @@ export default function GestionTemasPage() {
       descripcion: tema.descripcion || '',
       color_acento: tema.color_acento || '#8b5cf6',
       icono: tema.icono || 'book',
-      modo: modosPorTema[tema.id] || tema.modo || 'default',
     });
   };
 
@@ -121,16 +93,11 @@ export default function GestionTemasPage() {
     e.preventDefault();
     if (!formTema.titulo.trim()) return;
     setGuardando(true);
-    const { modo, ...payload } = formTema;
     try {
       if (editandoId) {
-        await actualizarTema(editandoId, payload);
-        guardarModoTema(editandoId, modo);
+        await actualizarTema(editandoId, formTema);
       } else {
-        const res = await crearTema(payload);
-        if (res?.data?.id) {
-          guardarModoTema(res.data.id, modo);
-        }
+        await crearTema(formTema);
       }
       await cargarTemas();
       resetForm();
@@ -147,16 +114,11 @@ export default function GestionTemasPage() {
     try {
       await eliminarTema(id);
       setOrdenIds((prev) => prev.filter((item) => item !== id));
-      const actuales = leerModosTema();
-      delete actuales[id];
-      localStorage.setItem(CLAVE_MODOS_TEMA, JSON.stringify(actuales));
       await cargarTemas();
     } catch (err) {
       console.error(err);
     }
   };
-
-  const modosLista = Object.values(ICON_MODES);
 
   return (
     <main className="relative z-10 max-w-5xl w-full mx-auto px-6 py-8 flex-1 space-y-6">
@@ -164,7 +126,7 @@ export default function GestionTemasPage() {
         <div>
           <h2 className="text-2xl font-bold text-slate-900">Gestionar temas</h2>
           <p className="text-sm text-slate-600">
-            Crea, edita, borra, elige las funciones y define el orden exacto de tu anillo.
+            Crea, edita, borra y define el orden exacto de tu anillo.
           </p>
         </div>
 
@@ -249,7 +211,9 @@ export default function GestionTemasPage() {
           </div>
 
           <div>
-            <p className="text-xs font-medium text-slate-500 mb-2">Icono</p>
+            <p className="text-xs font-medium text-slate-500 mb-2">
+              Icono (define las funciones del tema)
+            </p>
             <div className="grid grid-cols-4 gap-2">
               {ICONOS.map(({ id, label, comp: Icono }) => {
                 const activo = formTema.icono === id;
@@ -266,31 +230,6 @@ export default function GestionTemasPage() {
                     }`}
                   >
                     <Icono className="w-4 h-4" />
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div>
-            <p className="text-xs font-medium text-slate-500 mb-2">
-              Modo / funciones del tema
-            </p>
-            <div className="grid grid-cols-2 gap-2">
-              {modosLista.map((m) => {
-                const activo = formTema.modo === m.id;
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => setFormTema((f) => ({ ...f, modo: m.id }))}
-                    className={`px-3 py-2 rounded-xl border text-xs font-medium text-left transition cursor-pointer truncate ${
-                      activo
-                        ? 'bg-violet-500 text-white border-violet-500 shadow-sm'
-                        : 'bg-white text-slate-600 border-slate-200 hover:border-violet-300'
-                    }`}
-                  >
-                    {m.label}
                   </button>
                 );
               })}
@@ -316,8 +255,6 @@ export default function GestionTemasPage() {
           </h4>
           {temasOrdenados.map((tema, idx) => {
             const Icono = ICON_MAP[tema.icono] || BookOpen;
-            const modoId = modosPorTema[tema.id] || tema.modo || 'default';
-            const modoLabel = ICON_MODES[modoId]?.label || 'Normal';
             return (
               <div
                 key={tema.id}
@@ -337,14 +274,9 @@ export default function GestionTemasPage() {
                     <p className="text-sm font-semibold text-slate-800 truncate">
                       {tema.titulo}
                     </p>
-                    <div className="flex items-center gap-2 text-xs text-slate-400">
-                      <span>{tema.total_entradas} entradas</span>
-                      {modoId !== 'default' && (
-                        <span className="px-2 py-0.5 rounded-full bg-violet-50 text-violet-600 text-[10px] font-semibold">
-                          {modoLabel}
-                        </span>
-                      )}
-                    </div>
+                    <p className="text-xs text-slate-400">
+                      {tema.total_entradas} entradas
+                    </p>
                   </div>
                 </div>
 
