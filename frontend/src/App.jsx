@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { PERFIL_DEFAULT } from './constants/temaConfig';
 import FondoAtardecer from './components/FondoAtardecer';
 import Navbar from './components/NavBar';
 import InicioPage from './pages/InicioPage';
@@ -15,14 +14,11 @@ function App() {
   const location = useLocation();
   const enLogin = location.pathname === '/login';
 
-  const [perfil, setPerfil] = useState(() => {
+const [perfil, setPerfil] = useState(() => {
     try {
-      return {
-        ...PERFIL_DEFAULT,
-        ...JSON.parse(localStorage.getItem('loomdeck_perfil') || '{}'),
-      };
+      return JSON.parse(localStorage.getItem('loomdeck_perfil') || '{}');
     } catch {
-      return PERFIL_DEFAULT;
+      return {};
     }
   });
 
