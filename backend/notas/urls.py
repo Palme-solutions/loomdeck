@@ -1,12 +1,17 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
-from .views import TemaViewSet, EntradaViewSet
-from notas.views import health_check
-from .views import health_check, google_login
+from .views import (
+    TemaViewSet,
+    EntradaViewSet,
+    health_check,
+    google_login,
+    tema_publico_detalle,
+)
 
 router = DefaultRouter()
 router.register(r'temas', TemaViewSet, basename='tema')
 router.register(r'entradas', EntradaViewSet, basename='entrada')
+
 urlpatterns = [
     path('', include(router.urls)),
     path('api/health/', health_check),
