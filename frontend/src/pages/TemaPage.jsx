@@ -18,6 +18,7 @@ import {
   Search,
   Download,
   RefreshCw,
+  Share2,
 } from 'lucide-react';
 import {
   getTemas,
@@ -28,6 +29,7 @@ import {
   eliminarEntrada,
 } from '../api';
 import { ICON_MAP } from '../constants/temaConfig';
+import { ICON_MODES } from '../constants/iconModes';
 import { cfgDesdeEntrada } from '../constants/imagenLayouts';
 import { quitarEtiquetasHtml } from '../utils/htmlBloques';
 import useImagenAdjunta from '../hooks/useImagenAdjunta';
@@ -36,6 +38,7 @@ import ModalRecorteImagen from '../components/ModalRecorteImagen';
 import PanelImagen from '../components/PanelImagen';
 import ComposicionImagen from '../components/ComposicionImagen';
 import { DefsFormasImagen } from '../components/ImagenEntrada';
+import SmartWidgetHost from '../components/widgets/SmartWidgetHost';
 
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
   if (node.tagName === 'A') {
@@ -46,6 +49,7 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
 
 const MAX_MB_IMAGEN = 10;
 const fechaLocal = (f) => new Date(f).toLocaleString('es-CL');
+const ACCEPT_IMAGEN = 'image/jpeg,image/png,image/webp,image/gif';
 
 function descargarArchivo(nombre, contenido, mime) {
   const blob = new Blob([contenido], { type: mime });
@@ -195,12 +199,16 @@ export default function TemaPage() {
 
   // Compositor
   const [, setEstilo] = useState('normal');
+  const [modoNueva, setModoNueva] = useState('default');
   const [contenido, setContenido] = useState('');
   const [contenidoJson, setContenidoJson] = useState(null);
   const [respondiendoA, setRespondiendoA] = useState(null);
   const [enviando, setEnviando] = useState(false);
   const nueva = useImagenAdjunta();
   const compositorRef = useRef(null);
+
+  // Mapa local de modos por entrada
+  const [modosPorEntrada, setModosPorEntrada] = useState({});
 
   // Edición
   const [editandoId, setEditandoId] = useState(null);
@@ -236,7 +244,12 @@ export default function TemaPage() {
   }, []);
   useEffect(() => () => clearTimeout(avisoTimer.current), []);
 
-  /* ---------------- carga de datos ---------------- */
+  /* ---------------- carga de datos (con filtro estricto por tema.id) ---------------- */
+  const filtrarPorTema = (lista, temaId) =>
+    (Array.isArray(lista) ? lista : []).filter(
+      (e) => String(e.tema) === String(temaId)
+    );
+
   const cargarTodo = useCallback(async () => {
     setCargando(true);
     setErrorCarga('');
@@ -246,8 +259,16 @@ export default function TemaPage() {
         resTemas.data.find((t) => t.slug === slug || String(t.id) === String(slug)) || null;
       setTema(encontrado);
       if (encontrado) {
+        try {
+          const guardados = JSON.parse(
+            localStorage.getItem(`loomdeck:modos-entrada:${encontrado.id}`) || '{}'
+          );
+          setModosPorEntrada(guardados && typeof guardados === 'object' ? guardados : {});
+        } catch {
+          setModosPorEntrada({});
+        }
         const resEntradas = await getEntradasPorTema(encontrado.id);
-        setEntradas(resEntradas.data);
+        setEntradas(filtrarPorTema(resEntradas.data, encontrado.id));
       }
     } catch (err) {
       console.error(err);
@@ -269,6 +290,7 @@ export default function TemaPage() {
     setRespondiendoA(null);
     setBusqueda('');
     setMenuExportar(false);
+    setModoNueva('default');
     nueva.limpiar();
     cargarTodo();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -278,7 +300,7 @@ export default function TemaPage() {
     if (!tema) return;
     try {
       const res = await getEntradasPorTema(tema.id);
-      setEntradas(res.data);
+      setEntradas(filtrarPorTema(res.data, tema.id));
     } catch (err) {
       console.error(err);
       avisar('error', 'No se pudieron actualizar las entradas.');
@@ -441,9 +463,29 @@ export default function TemaPage() {
       await actualizarTema(tema.id, { es_publico: nuevoValor });
       setTema((t) => ({ ...t, es_publico: nuevoValor }));
       if (!nuevoValor) setComentariosAbiertos(false);
+      avisar('ok', nuevoValor ? 'Ahora el hilo es público.' : 'El hilo volvió a ser privado.');
     } catch (err) {
       console.error(err);
       avisar('error', 'No se pudo cambiar la visibilidad.');
+    }
+  };
+
+  const compartirHilo = async () => {
+    if (!tema) return;
+    const url = `${window.location.origin}/p/${tema.slug}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: tema.titulo, url });
+        return;
+      } catch {
+        /* usuario canceló */
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      avisar('ok', 'Enlace público copiado.');
+    } catch {
+      avisar('error', 'No se pudo copiar el enlace.');
     }
   };
 
@@ -468,6 +510,22 @@ export default function TemaPage() {
     compositorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
+  const guardarModoLocal = (entradaId, modo) => {
+    if (!tema || !entradaId || modo === 'default') return;
+    setModosPorEntrada((prev) => {
+      const siguiente = { ...prev, [entradaId]: modo };
+      try {
+        localStorage.setItem(
+          `loomdeck:modos-entrada:${tema.id}`,
+          JSON.stringify(siguiente)
+        );
+      } catch {
+        /* ignorar */
+      }
+      return siguiente;
+    });
+  };
+
   const publicar = async (e) => {
     e?.preventDefault();
     if (!tema || enviando) return;
@@ -489,10 +547,15 @@ export default function TemaPage() {
       fd.append('es_comentario', 'false');
       nueva.aFormData(fd, { esCodigo: false });
 
-      await crearEntrada(fd);
+      const res = await crearEntrada(fd);
+      if (res?.data?.id && modoNueva !== 'default') {
+        guardarModoLocal(res.data.id, modoNueva);
+      }
+
       setContenido('');
       setContenidoJson(null);
       setRespondiendoA(null);
+      setModoNueva('default');
       nueva.limpiar();
       await recargar();
       avisar('ok', 'Nota publicada.');
@@ -632,7 +695,7 @@ export default function TemaPage() {
   if (errorCarga) {
     return (
       <div className="relative z-10 text-center mt-20 space-y-4 px-4 max-w-md mx-auto">
-        <div className="p-6 rounded-3xl bg-white/85 border border-rose-200 shadow-sm space-y-3">
+        <div className="p-6 rounded-3xl bg-white/90 border border-rose-200 shadow-sm space-y-3">
           <p className="text-sm font-medium text-rose-600">{errorCarga}</p>
           <button
             onClick={cargarTodo}
@@ -712,7 +775,7 @@ export default function TemaPage() {
             Agregar foto
             <input
               type="file"
-              accept="image/*"
+              accept={ACCEPT_IMAGEN}
               onChange={(e) => elegirArchivo(e, 'edicion')}
               className="hidden"
             />
@@ -759,9 +822,7 @@ export default function TemaPage() {
         />
       );
 
-    if (!entrada.imagen) return renderTexto(entrada.contenido || '');
-
-    return (
+    const cuerpo = entrada.imagen ? (
       <ComposicionImagen
         src={entrada.imagen}
         cfg={cfgDesdeEntrada(entrada)}
@@ -769,6 +830,23 @@ export default function TemaPage() {
         esCodigo={esCodigo}
         renderTexto={renderTexto}
       />
+    ) : (
+      renderTexto(entrada.contenido || '')
+    );
+
+    const modoEntrada = entrada.mode || entrada.icon_type || modosPorEntrada[entrada.id];
+
+    return (
+      <>
+        {cuerpo}
+        <SmartWidgetHost
+          entradaId={entrada.id}
+          html={entrada.contenido || ''}
+          mode={modoEntrada}
+          icono={tema.icono}
+          colorAcento={tema.color_acento}
+        />
+      </>
     );
   };
 
@@ -826,7 +904,7 @@ export default function TemaPage() {
       <DefsFormasImagen />
 
       {/* Encabezado del tema */}
-      <div className="p-4 sm:p-5 rounded-3xl bg-white/80 backdrop-blur-xl border border-white shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="p-4 sm:p-5 rounded-3xl bg-white/85 backdrop-blur-sm sm:backdrop-blur-xl border border-white shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start gap-3 sm:gap-4">
           <div
             className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-sm"
@@ -844,13 +922,24 @@ export default function TemaPage() {
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           {tema.es_publico && (
-            <button
-              onClick={() => setComentariosAbiertos(true)}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-violet-50 hover:bg-violet-100 border border-violet-200 text-xs font-semibold text-violet-700 transition cursor-pointer"
-            >
-              <MessageSquare className="w-3.5 h-3.5" />
-              Comentarios ({comentariosExternos.length})
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={compartirHilo}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-xs font-semibold text-sky-700 transition cursor-pointer"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                Compartir
+              </button>
+
+              <button
+                onClick={() => setComentariosAbiertos(true)}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-violet-50 hover:bg-violet-100 border border-violet-200 text-xs font-semibold text-violet-700 transition cursor-pointer"
+              >
+                <MessageSquare className="w-3.5 h-3.5" />
+                Comentarios ({comentariosExternos.length})
+              </button>
+            </>
           )}
 
           {/* Exportar */}
@@ -921,7 +1010,7 @@ export default function TemaPage() {
         ref={compositorRef}
         onSubmit={publicar}
         onKeyDown={manejarAtajosCompositor}
-        className="p-3.5 sm:p-4 rounded-3xl bg-white/85 backdrop-blur-md border border-violet-200/70 shadow-md space-y-3"
+        className="p-3.5 sm:p-4 rounded-3xl bg-white/90 backdrop-blur-sm border border-violet-200/70 shadow-md space-y-3"
       >
         {respondiendoA && (
           <div className="flex items-center justify-between gap-3 text-xs text-violet-700 bg-violet-50 px-3 py-1.5 rounded-xl">
@@ -970,11 +1059,25 @@ export default function TemaPage() {
               {nueva.preview ? 'Cambiar foto' : 'Foto'}
               <input
                 type="file"
-                accept="image/*"
+                accept={ACCEPT_IMAGEN}
                 onChange={(e) => elegirArchivo(e, 'nueva')}
                 className="hidden"
               />
             </label>
+
+            <select
+              value={modoNueva}
+              onChange={(e) => setModoNueva(e.target.value)}
+              aria-label="Modo de la tarjeta"
+              className="px-2.5 py-2 sm:py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 focus:outline-none focus:border-violet-400 cursor-pointer"
+            >
+              {Object.values(ICON_MODES).map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+
             <span className="hidden sm:inline text-[11px] text-slate-400">
               Ctrl + Enter para publicar
             </span>
@@ -1002,7 +1105,7 @@ export default function TemaPage() {
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
             placeholder={`Buscar en ${principales.length} entradas de este tema...`}
-            className="w-full pl-10 pr-9 py-2.5 rounded-2xl bg-white/80 backdrop-blur-md border border-violet-100 focus:outline-none focus:border-violet-400 text-sm sm:text-xs text-slate-700 shadow-sm"
+            className="w-full pl-10 pr-9 py-2.5 rounded-2xl bg-white/85 border border-violet-100 focus:outline-none focus:border-violet-400 text-sm sm:text-xs text-slate-700 shadow-sm"
           />
           {busqueda && (
             <button
@@ -1035,7 +1138,7 @@ export default function TemaPage() {
           const respuestas = respuestasPor.get(entrada.id) || [];
           return (
             <div key={entrada.id} className="space-y-2.5">
-              <div className="p-4 sm:p-5 rounded-3xl bg-white/90 backdrop-blur-md border border-white shadow-sm">
+              <div className="p-4 sm:p-5 rounded-3xl bg-white/95 border border-white shadow-sm">
                 {renderContenido(entrada)}
                 {editandoId !== entrada.id && renderAcciones(entrada)}
               </div>
@@ -1045,7 +1148,7 @@ export default function TemaPage() {
                   {respuestas.map((resp) => (
                     <div
                       key={resp.id}
-                      className="p-3.5 sm:p-4 rounded-2xl bg-white/80 border border-violet-100/80 shadow-sm"
+                      className="p-3.5 sm:p-4 rounded-2xl bg-white/90 border border-violet-100/80 shadow-sm"
                     >
                       {renderContenido(resp)}
                       {editandoId !== resp.id && renderAcciones(resp, { respuesta: true })}
@@ -1096,7 +1199,7 @@ export default function TemaPage() {
             <aside
               role="dialog"
               aria-label="Comentarios externos"
-              className="fixed top-0 right-0 h-dvh w-full max-w-sm bg-white/95 backdrop-blur-xl border-l border-violet-100 shadow-2xl z-[9999] p-5 sm:p-6 flex flex-col gap-4 overflow-y-auto"
+              className="fixed top-0 right-0 h-dvh w-full max-w-sm bg-white/95 backdrop-blur-sm border-l border-violet-100 shadow-2xl z-[9999] p-5 sm:p-6 flex flex-col gap-4 overflow-y-auto"
             >
               <div className="flex items-center justify-between">
                 <div>

@@ -12,4 +12,5 @@ urlpatterns = [
     path('api/health/', health_check),
     path('health/', health_check),
     path('auth/google/', google_login),
+    path('public/temas/<slug:slug>/', tema_publico_detalle, name='tema-publico-detalle'),
 ]

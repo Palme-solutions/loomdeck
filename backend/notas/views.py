@@ -1,6 +1,7 @@
 import os
 from django.contrib.auth import get_user_model
 from django.http import JsonResponse
+from django.shortcuts import get_object_or_404
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token
 from rest_framework import permissions, status, viewsets
@@ -92,10 +93,26 @@ class EntradaViewSet(viewsets.ModelViewSet):
     parser_classes = (MultiPartParser, FormParser, JSONParser)
 
     def get_queryset(self):
-        return Entrada.objects.filter(tema__usuario=self.request.user)
+        qs = Entrada.objects.filter(tema__usuario=self.request.user)
+        tema_id = self.request.query_params.get('tema')
+        if tema_id:
+            qs = qs.filter(tema_id=tema_id)
+        return qs.order_by('-fecha_creacion')
 
     def perform_create(self, serializer):
         tema = serializer.validated_data.get('tema')
         if tema.usuario != self.request.user:
             raise PermissionDenied('No tienes permiso para escribir en este tema.')
         serializer.save()
+
+
+@api_view(['GET'])
+@permission_classes([permissions.AllowAny])
+def tema_publico_detalle(request, slug):
+    """Devuelve un tema y sus entradas únicamente si es_publico=True."""
+    tema = get_object_or_404(Tema, slug=slug, es_publico=True)
+    entradas = Entrada.objects.filter(tema=tema).order_by('-fecha_creacion')
+    return Response({
+        'tema': TemaSerializer(tema).data,
+        'entradas': EntradaSerializer(entradas, many=True).data,
+    }, status=status.HTTP_200_OK)

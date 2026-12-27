@@ -10,7 +10,8 @@ const esRutaAuthPublica = (url = '') =>
   url.includes('auth/login') ||
   url.includes('auth/register') ||
   url.includes('auth/google') ||
-  url.includes('auth/refresh');
+  url.includes('auth/refresh') ||
+  url.includes('public/temas/');
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('loomdeck_access');
@@ -92,6 +93,8 @@ export const getTemas = () => api.get('temas/');
 export const crearTema = (datos) => api.post('temas/', datos);
 export const actualizarTema = (id, datos) => api.patch(`temas/${id}/`, datos);
 export const eliminarTema = (id) => api.delete(`temas/${id}/`);
+export const getTemaPublico = (slug) => api.get(`public/temas/${slug}/`);
+
 
 export const getEntradasPorTema = (temaId) => api.get(`entradas/?tema=${temaId}`);
 export const crearEntrada = (datos) => api.post('entradas/', datos);

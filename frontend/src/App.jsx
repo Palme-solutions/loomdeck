@@ -9,6 +9,7 @@ import TemaPage from './pages/TemaPage';
 import PerfilPage from './pages/PerfilPage';
 import GestionTemasPage from './pages/GestionTemasPage';
 import LoginPage from './pages/LoginPage';
+import TemaPublicoPage from './pages/TemaPublicoPage';
 
 function App() {
   const location = useLocation();
@@ -45,6 +46,7 @@ function App() {
         <Route path="/" element={<InicioPage perfil={perfil} />} />
         <Route path="/anillo" element={<AnilloPage />} />
         <Route path="/tema/:slug" element={<TemaPage />} />
+        <Route path="/p/:slug" element={<TemaPublicoPage />} />
         <Route path="/temas/gestionar" element={<GestionTemasPage />} />
         <Route
           path="/perfil"
