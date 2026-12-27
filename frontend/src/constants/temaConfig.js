@@ -7,38 +7,36 @@ import {
   Target,
   Music,
   Compass,
+  Dumbbell,
+  ChefHat,
+  Gamepad2,
+  ListChecks,
 } from 'lucide-react';
 
 export const ICONOS = [
-  { id: 'brain', label: 'Mente', comp: Brain },
+  { id: 'book', label: 'Apuntes', comp: BookOpen },
+  { id: 'dumbbell', label: 'Ejercicio', comp: Dumbbell },
+  { id: 'chef', label: 'Cocina', comp: ChefHat },
   { id: 'code', label: 'Código', comp: Code2 },
-  { id: 'book', label: 'Libro', comp: BookOpen },
   { id: 'languages', label: 'Idiomas', comp: Languages },
-  { id: 'sparkles', label: 'Ideas', comp: Sparkles },
+  { id: 'gamepad', label: 'Juegos', comp: Gamepad2 },
+  { id: 'checklist', label: 'Checklist', comp: ListChecks },
+  { id: 'brain', label: 'Ideas', comp: Brain },
   { id: 'target', label: 'Metas', comp: Target },
+  { id: 'sparkles', label: 'Favoritos', comp: Sparkles },
   { id: 'music', label: 'Música', comp: Music },
-  { id: 'compass', label: 'Diario', comp: Compass },
+  { id: 'compass', label: 'Explorar', comp: Compass },
 ];
 
 export const ICON_MAP = Object.fromEntries(ICONOS.map((i) => [i.id, i.comp]));
 
 export const PALETA_PASTEL = [
-  { hex: '#8b5cf6', soft: '#e9d5ff', nombre: 'Lavanda' },
-  { hex: '#3b82f6', soft: '#dbeafe', nombre: 'Cielo' },
-  { hex: '#10b981', soft: '#d1fae5', nombre: 'Menta' },
-  { hex: '#f59e0b', soft: '#fef3c7', nombre: 'Atardecer' },
-  { hex: '#ef4444', soft: '#ffe4e6', nombre: 'Coral' },
-  { hex: '#ec4899', soft: '#fce7f3', nombre: 'Rosa' },
-  { hex: '#06b6d4', soft: '#cffafe', nombre: 'Brisa' },
-  { hex: '#64748b', soft: '#e2e8f0', nombre: 'Nube' },
+  { nombre: 'Violeta', hex: '#8b5cf6' },
+  { nombre: 'Azul', hex: '#3b82f6' },
+  { nombre: 'Esmeralda', hex: '#10b981' },
+  { nombre: 'Ámbar', hex: '#f59e0b' },
+  { nombre: 'Rojo', hex: '#ef4444' },
+  { nombre: 'Rosa', hex: '#ec4899' },
+  { nombre: 'Cian', hex: '#06b6d4' },
+  { nombre: 'Pizarra', hex: '#64748b' },
 ];
-
-export const COLOR_SOFT_MAP = Object.fromEntries(
-  PALETA_PASTEL.map((c) => [c.hex.toLowerCase(), c.soft])
-);
-
-export const PERFIL_DEFAULT = {
-  nombre: 'Benjamín',
-  bio: 'Aprendiendo de todo un poco en hilos',
-  emoji: '✨',
-};

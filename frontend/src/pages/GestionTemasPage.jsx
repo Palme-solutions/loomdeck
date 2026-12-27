@@ -214,7 +214,7 @@ export default function GestionTemasPage() {
             <p className="text-xs font-medium text-slate-500 mb-2">
               Icono (define las funciones del tema)
             </p>
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
               {ICONOS.map(({ id, label, comp: Icono }) => {
                 const activo = formTema.icono === id;
                 return (
@@ -222,14 +222,16 @@ export default function GestionTemasPage() {
                     key={id}
                     type="button"
                     onClick={() => setFormTema((f) => ({ ...f, icono: id }))}
-                    title={label}
-                    className={`p-2.5 rounded-xl border flex items-center justify-center transition cursor-pointer ${
+                    className={`p-2 rounded-xl border flex flex-col items-center justify-center gap-1 transition cursor-pointer ${
                       activo
                         ? 'bg-violet-500 text-white border-violet-500 shadow-sm'
                         : 'bg-white text-slate-600 border-slate-200 hover:border-violet-300'
                     }`}
                   >
                     <Icono className="w-4 h-4" />
+                    <span className="text-[10px] font-medium leading-tight">
+                      {label}
+                    </span>
                   </button>
                 );
               })}
