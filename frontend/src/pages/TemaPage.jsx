@@ -29,7 +29,6 @@ import {
   eliminarEntrada,
 } from '../api';
 import { ICON_MAP } from '../constants/temaConfig';
-import { ICON_MODES } from '../constants/iconModes';
 import { cfgDesdeEntrada } from '../constants/imagenLayouts';
 import { quitarEtiquetasHtml } from '../utils/htmlBloques';
 import useImagenAdjunta from '../hooks/useImagenAdjunta';
@@ -50,6 +49,17 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
 const MAX_MB_IMAGEN = 10;
 const fechaLocal = (f) => new Date(f).toLocaleString('es-CL');
 const ACCEPT_IMAGEN = 'image/jpeg,image/png,image/webp,image/gif';
+const CLAVE_MODOS_TEMA = 'loomdeck:modos-tema';
+
+const leerModoTema = (temaId) => {
+  if (!temaId) return 'default';
+  try {
+    const raw = JSON.parse(localStorage.getItem(CLAVE_MODOS_TEMA) || '{}');
+    return raw && typeof raw === 'object' ? raw[temaId] || 'default' : 'default';
+  } catch {
+    return 'default';
+  }
+};
 
 function descargarArchivo(nombre, contenido, mime) {
   const blob = new Blob([contenido], { type: mime });
@@ -192,6 +202,7 @@ export default function TemaPage() {
   const navigate = useNavigate();
 
   const [tema, setTema] = useState(null);
+  const [modoTema, setModoTema] = useState('default');
   const [entradas, setEntradas] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState('');
@@ -199,16 +210,12 @@ export default function TemaPage() {
 
   // Compositor
   const [, setEstilo] = useState('normal');
-  const [modoNueva, setModoNueva] = useState('default');
   const [contenido, setContenido] = useState('');
   const [contenidoJson, setContenidoJson] = useState(null);
   const [respondiendoA, setRespondiendoA] = useState(null);
   const [enviando, setEnviando] = useState(false);
   const nueva = useImagenAdjunta();
   const compositorRef = useRef(null);
-
-  // Mapa local de modos por entrada
-  const [modosPorEntrada, setModosPorEntrada] = useState({});
 
   // Edición
   const [editandoId, setEditandoId] = useState(null);
@@ -259,14 +266,7 @@ export default function TemaPage() {
         resTemas.data.find((t) => t.slug === slug || String(t.id) === String(slug)) || null;
       setTema(encontrado);
       if (encontrado) {
-        try {
-          const guardados = JSON.parse(
-            localStorage.getItem(`loomdeck:modos-entrada:${encontrado.id}`) || '{}'
-          );
-          setModosPorEntrada(guardados && typeof guardados === 'object' ? guardados : {});
-        } catch {
-          setModosPorEntrada({});
-        }
+        setModoTema(encontrado.modo || leerModoTema(encontrado.id));
         const resEntradas = await getEntradasPorTema(encontrado.id);
         setEntradas(filtrarPorTema(resEntradas.data, encontrado.id));
       }
@@ -284,13 +284,13 @@ export default function TemaPage() {
 
   useEffect(() => {
     setTema(null);
+    setModoTema('default');
     setEntradas([]);
     setComentariosAbiertos(false);
     setEditandoId(null);
     setRespondiendoA(null);
     setBusqueda('');
     setMenuExportar(false);
-    setModoNueva('default');
     nueva.limpiar();
     cargarTodo();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -510,22 +510,6 @@ export default function TemaPage() {
     compositorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
-  const guardarModoLocal = (entradaId, modo) => {
-    if (!tema || !entradaId || modo === 'default') return;
-    setModosPorEntrada((prev) => {
-      const siguiente = { ...prev, [entradaId]: modo };
-      try {
-        localStorage.setItem(
-          `loomdeck:modos-entrada:${tema.id}`,
-          JSON.stringify(siguiente)
-        );
-      } catch {
-        /* ignorar */
-      }
-      return siguiente;
-    });
-  };
-
   const publicar = async (e) => {
     e?.preventDefault();
     if (!tema || enviando) return;
@@ -547,15 +531,11 @@ export default function TemaPage() {
       fd.append('es_comentario', 'false');
       nueva.aFormData(fd, { esCodigo: false });
 
-      const res = await crearEntrada(fd);
-      if (res?.data?.id && modoNueva !== 'default') {
-        guardarModoLocal(res.data.id, modoNueva);
-      }
+      await crearEntrada(fd);
 
       setContenido('');
       setContenidoJson(null);
       setRespondiendoA(null);
-      setModoNueva('default');
       nueva.limpiar();
       await recargar();
       avisar('ok', 'Nota publicada.');
@@ -834,15 +814,13 @@ export default function TemaPage() {
       renderTexto(entrada.contenido || '')
     );
 
-    const modoEntrada = entrada.mode || entrada.icon_type || modosPorEntrada[entrada.id];
-
     return (
       <>
         {cuerpo}
         <SmartWidgetHost
           entradaId={entrada.id}
           html={entrada.contenido || ''}
-          mode={modoEntrada}
+          mode={modoTema}
           icono={tema.icono}
           colorAcento={tema.color_acento}
         />
@@ -1064,19 +1042,6 @@ export default function TemaPage() {
                 className="hidden"
               />
             </label>
-
-            <select
-              value={modoNueva}
-              onChange={(e) => setModoNueva(e.target.value)}
-              aria-label="Modo de la tarjeta"
-              className="px-2.5 py-2 sm:py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 focus:outline-none focus:border-violet-400 cursor-pointer"
-            >
-              {Object.values(ICON_MODES).map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
 
             <span className="hidden sm:inline text-[11px] text-slate-400">
               Ctrl + Enter para publicar
